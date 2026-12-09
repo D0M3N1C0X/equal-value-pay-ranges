@@ -82,6 +82,24 @@ PLN 1,000 a year, PLN 100 a month) so the published range always contains the re
 monthly gross pay, the convention of its job market; the others annual. The text follows one pattern:
 "EUR 27,500 – 36,000 gross per year, full time".
 
+## 7. On another employer's payroll: the range builder
+
+The browser tool in `web/` applies the same steps to any payroll, the reference being `src/own_ranges.py`:
+
+- **Grade**: points on the four criteria with the weights above, from a role grid (the one the kit's tool lets you
+  download), or a category column already in the payroll (`Cat C`, `C`).
+- **Midpoint, own pay**: the geometric mean of full-time base pay in the grade, per country (pay divided by the
+  full-time share, or weekly hours over full-time hours), then at least 8% above the grade below. A grade with no one
+  in it gets no range. This is the structure the payroll already implies with the family premiums averaged out, not a
+  market price: it shows the cost of making it consistent, not of paying the market.
+- **Midpoint, market**: the midpoints of section 4 for Italy, Poland, Germany and Spain; other countries fall back on
+  own pay. On the sample employer the ranges equal section 4's, a test checks it.
+- **Spread, positions, costs and adverts** as in sections 4 to 6: costs are scaled back by the full-time share; pay
+  above the maximum is counted, not cut.
+
+`tests/js/check_engine.mjs` reruns six cases, the sample on both anchors and random variants with part-timers, a
+country outside the four and a category column, through `web/engine.js` and fails at the first difference.
+
 ## Two engines, one answer
 
 - The workbook holds no pasted results except the Python column of the Reconciliation sheet: 1,315

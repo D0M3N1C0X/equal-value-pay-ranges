@@ -63,15 +63,32 @@ button{font:inherit; font-weight:500; margin-top:.6rem; background:var(--accent)
 ul{padding-left:1.2rem; margin:.6rem 0 0; color:var(--ink-soft)}
 li{margin:.3rem 0}
 footer{margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem}
+/* the step bar shared by the three pay transparency projects */
+.ptp{margin:0 0 24px;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.ptp-h{margin:0 0 8px;color:#6e6e73;font-size:13px}
+.ptp-h a{color:inherit}
+.ptp ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ptp li a{display:flex;gap:8px;align-items:center;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);text-decoration:none;color:inherit}
+.ptp li a:hover{border-color:#0066cc}
+.ptp li b{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid currentColor;font-size:12px}
+.ptp li a[aria-current]{border-color:#0066cc;background:rgba(0,102,204,.08);font-weight:600}
+.ptp li a[aria-current] b{background:#0066cc;border-color:#0066cc;color:#fff}
+@media (max-width:640px){.ptp ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-color-scheme:dark){.ptp-h{color:#98989d}.ptp li a[aria-current]{border-color:#4da3ff;background:rgba(77,163,255,.14)}.ptp li a[aria-current] b{background:#4da3ff;border-color:#4da3ff;color:#00152b}}
+@media print{.ptp{display:none}}
+.own{margin-top:1rem; color:var(--ink-soft)}
 </style>
 </head>
 <body>
 <main class="page">
+  <nav class="ptp" aria-labelledby="ptp-h"><p class="ptp-h" id="ptp-h"><span>Pay transparency, step by step</span> · <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/">how the steps fit</a></p><ol><li><a href="https://d0m3n1c0x.github.io/where-pay-transparency-bites/dashboard/"><b>1</b><span>What to expect</span></a></li><li><a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/tool/"><b>2</b><span>Measure your gap</span></a></li><li><a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/" aria-current="step"><b>3</b><span>Set fair ranges</span></a></li><li><a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/#report"><b>4</b><span>Report and explain</span></a></li></ol></nav>
   <p class="eyebrow">Directive (EU) 2023/970 · Article 5</p>
   <h1>Pay range finder</h1>
   <p>The pay range to publish in a job advertisement, for every role in every entity, taken from the
      equal-value pay structure. Ranges are full-time base pay, rounded outwards so the published range
      always contains the real one.</p>
+  <p class="own">Your own roles and payroll? The <a href="tool/">range builder</a> sets the ranges on them, in the
+     browser, and shows who is paid below the minimum.</p>
 
   <div class="controls">
     <div><label for="country">Entity</label><select id="country"></select></div>

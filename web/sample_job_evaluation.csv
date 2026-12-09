@@ -1,0 +1,37 @@
+role,skills,effort,responsibility,working_conditions
+Customer Service L1,1,4,1,3
+Customer Service L2,2,4,1,3
+Customer Service L3,3,4,2,3
+Customer Service L4,4,3,3,2
+Customer Service L5,4,3,4,1
+Customer Service L6,5,3,5,1
+Operations L1,1,4,1,4
+Operations L2,2,4,1,4
+Operations L3,3,4,2,4
+Operations L4,4,3,3,3
+Operations L5,4,3,4,1
+Operations L6,5,3,5,1
+Tech L1,2,2,1,1
+Tech L2,3,2,1,1
+Tech L3,4,2,2,1
+Tech L4,5,2,3,1
+Tech L5,4,3,4,1
+Tech L6,5,3,5,1
+Sales L1,1,3,1,2
+Sales L2,2,3,2,2
+Sales L3,3,3,3,2
+Sales L4,4,3,3,2
+Sales L5,4,3,4,1
+Sales L6,5,3,5,1
+Finance L1,1,2,1,1
+Finance L2,2,2,2,1
+Finance L3,3,2,3,1
+Finance L4,4,2,4,1
+Finance L5,4,3,4,1
+Finance L6,5,3,5,1
+HR L1,1,2,1,1
+HR L2,2,2,2,1
+HR L3,3,2,3,1
+HR L4,4,2,4,1
+HR L5,4,3,4,1
+HR L6,5,3,5,1
