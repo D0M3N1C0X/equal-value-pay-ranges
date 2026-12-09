@@ -9,6 +9,7 @@ on:
       - reports/**
       - deliverables/**
       - site/**
+      - web/**
       - .github/workflows/pages.yml
       - site-assets/**
   workflow_dispatch:
@@ -36,6 +37,9 @@ jobs:
           cp reports/index.html site/index.html
           cp -r reports/figures site/figures
           cp deliverables/equal_value_pay_ranges.xlsx site/
+          # the range builder, step 3 of the pay transparency path, with its sample employer
+          mkdir -p site/tool
+          cp -R web/* site/tool/
 
       - name: Add the link preview
         run: |

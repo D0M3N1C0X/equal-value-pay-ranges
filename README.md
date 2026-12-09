@@ -4,7 +4,8 @@
 </picture>
 
 <p align="center">
-  <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/ads.html"><b>Find the range for a vacancy</b></a> ·
+  <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/"><b>Build ranges on your own payroll</b></a> ·
+  <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/ads.html">Find the range for a vacancy</a> ·
   <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/">Read the report</a> ·
   <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/raw/main/deliverables/equal_value_pay_ranges.xlsx">Excel model</a>
 </p>
@@ -15,6 +16,8 @@
   <img alt="Market data: Eurostat" src="https://img.shields.io/badge/market%20data-Eurostat-5e5ce6">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6e6e73">
 </p>
+
+<p align="center"><sub><b>Step 3 of 4</b> in <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/">pay transparency, from the data to the report</a>: <a href="https://d0m3n1c0x.github.io/where-pay-transparency-bites/dashboard/">what to expect</a> → <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/tool/">measure your gap</a> → <b>set fair ranges</b> → <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/#report">report and explain</a>.</sub></p>
 
 ## Why this matters
 
@@ -49,12 +52,23 @@ advertisement, in the form each country's job market expects.
 
 <p align="center"><a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/ads.html"><img alt="The pay range finder: entity, family and level in, the range to publish and the sentence for the advert out." src="site-assets/tool.webp" width="100%"></a></p>
 
+## On your own payroll
+
+The [range builder](https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/) runs the same method on any
+employer, in the browser: load the payroll export and the role grid from the
+[pay gap assessment](https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/tool/) (or a payroll with a category
+column), choose whether the midpoints come from your own pay or from the Eurostat market of the worked example, and
+get one range per grade and country, who sits below the minimum and what lifting them costs, women and men apart,
+the advert sentence for every role, and an Excel file. Nothing is uploaded. The calculations are those of
+[`src/own_ranges.py`](src/own_ranges.py), checked case by case against the page's JavaScript in CI.
+
 ## What you get
 
 | Deliverable | For | What is in it |
 |---|---|---|
 | [`equal_value_pay_ranges.xlsx`](deliverables/equal_value_pay_ranges.xlsx) | the reward team | Ten sheets: summary, the 28 ranges with a chart per country, the range to advertise for all 144 role-country pairs, every employee against the new range, the roles and their evaluation, the current bands, the Eurostat inputs and a reconciliation sheet. **Every figure is a live formula**: change a spread, a positioning or a factor weight and the structure recalculates. |
 | [Report](reports/report.md) | the HR director | Answer first: how the bands are built, the market by country, the new structure, who moves and what it costs, advertised ranges, recommendations, method and limits. |
+| [Range builder](web/) | the reward team, on its own payroll | The structure, the positions, the costs and the advert ranges on any payroll and role grid, in the browser, with an Excel download. English and Italian. |
 | [Pay range finder](site/ads.html) | recruiters | One HTML page: pick an entity, a family and a level, get the range to publish and a sentence to paste into the advertisement. |
 | [`tableau/`](tableau/) | a live dashboard | Tidy extracts and a build sheet for Tableau Public. |
 | [`docs/`](docs/) | reviewers | The method step by step, and the source and status of every external fact. |
