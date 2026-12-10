@@ -19,6 +19,7 @@ from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter as col
 from openpyxl.worksheet.hyperlink import Hyperlink
+import pandas as pd
 
 import config as C
 import model
@@ -101,8 +102,8 @@ class Model:
 
     def build(self, path: Path):
         wb = self.wb
-        names = ["Cover", "Summary", "Equal value", "Structure", "Job ads", "Employees", "Roles", "Current bands",
-                 "Market", "Settings", "Reconciliation"]
+        names = ["Cover", "Summary", "Equal value", "Structure", "Job ads", "Legal floors", "Employees", "Roles",
+                 "Current bands", "Market", "Settings", "Reconciliation"]
         wb.active.title = names[0]
         for n in names[1:]:
             wb.create_sheet(n)
@@ -111,7 +112,9 @@ class Model:
         self.roles(wb["Roles"])
         self.current_bands(wb["Current bands"])
         self.structure_index(wb["Structure"])
+        self.floors_tables(wb["Legal floors"])
         self.employees(wb["Employees"])
+        self.floors_people(wb["Legal floors"])
         self.structure_ranges(wb["Structure"])
         self.summary(wb["Summary"])
         self.equal_value(wb["Equal value"])
@@ -426,7 +429,8 @@ class Model:
                        "Grade", "Occupation", "Market", "Sets level", "Grade index", "New min", "New mid", "New max",
                        "Compa, current", "Compa, new", "Range penetration", "Status", "Cost to minimum",
                        "Above maximum", "Years to absorb", "Salary at least the minimum",
-                       "Men's average, same role and country"], height=32)
+                       "Men's average, same role and country", "CCNL minimum (Italy)", "Added by the CCNL",
+                       "Below the CCNL today"], height=32)
         first = 5
         last = first + len(p) - 1
         self.emp_rows = (first, last)
@@ -457,6 +461,10 @@ class Model:
             put(ws, f"X{i}", f"=MAX(G{i},N{i})", fmt=EUR)
             put(ws, f"Y{i}", (f'=IFERROR(AVERAGEIFS($X${first}:$X${last},$B${first}:$B${last},B{i},$C${first}:$C${last},'
                               f'C{i},$D${first}:$D${last},D{i},$E${first}:$E${last},"M"),X{i})'), fmt=EUR)
+            role_key = f'C{i}&"|"&D{i}'
+            put(ws, f"Z{i}", f'=IF(B{i}="IT",{self.lookup(R["lf_annual"], R["lf_key"], role_key)},0)', fmt=EUR)
+            put(ws, f"AA{i}", f"=MAX(0,Z{i}-X{i})*F{i}", fmt=EUR)
+            put(ws, f"AB{i}", f"=IF(G{i}<Z{i},1,0)", fmt=COUNT)
         step = max(1, len(p) // 40)
         for k in list(range(0, len(p), step))[:40]:
             i, t = first + k, p.iloc[k]
@@ -467,9 +475,10 @@ class Model:
         E = lambda letter: f"Employees!${letter}${first}:${letter}${last}"
         R.update({"e_c": E("B"), "e_dep": E("C"), "e_gen": E("E"), "e_sal": E("G"), "e_mkt": E("K"), "e_flag": E("L"),
                   "e_idx": E("M"), "e_cc": E("Q"), "e_cn": E("R"), "e_st": E("T"), "e_min": E("U"), "e_max": E("V"),
-                  "e_grade": E("I"), "e_after": E("X"), "e_menrole": E("Y")})
+                  "e_grade": E("I"), "e_after": E("X"), "e_menrole": E("Y"), "e_lev": E("D"), "e_ccnl_extra": E("AA"),
+                  "e_ccnl_below": E("AB")})
         ws.freeze_panes = "B5"
-        ws.auto_filter.ref = f"A4:Y{last}"
+        ws.auto_filter.ref = f"A4:AB{last}"
 
     def structure_ranges(self, ws):
         R, o = self.refs, self.o
@@ -601,6 +610,107 @@ class Model:
                              "longer carries.", color=MUTED, italic=True)
         ws.freeze_panes = "B5"
 
+    # ---- Legal floors ------------------------------------------------------------------------------
+    def floors_tables(self, ws):
+        R, o = self.refs, self.o
+        title(ws, "Legal floors: no range may start below the law or the collective agreement",
+              "Statutory minimum wages in Poland, Germany and Spain; in Italy, the CCNL Terziario minimum of the level "
+              "each role would be classified at (data/ccnl_map.csv, a judgement).")
+        widths(ws, {"A": 22, "B": 20, "C": 8, "D": 12, "E": 14, "F": 14, "G": 14, "H": 14, "I": 12, "J": 12, "K": 12,
+                    "L": 14, "M": 60})
+        put(ws, "A4", "Statutory minimum wages in force in 2026", bold=True, size=11)
+        header(ws, 5, ["Country", "Minimum wage", "Per", "Periods a year", "Full-time year, local",
+                       "Lowest range minimum, local", "Headroom", "Source"], height=30)
+        r = 6
+        for t in o["statutory"].itertuples(index=False):
+            put(ws, f"A{r}", t.country, color=BLUE)
+            put(ws, f"B{r}", t.amount, color=BLUE, fmt="#,##0.00")
+            put(ws, f"C{r}", t.per, color=BLUE)
+            put(ws, f"D{r}", t.periods, color=BLUE, fmt=COUNT)
+            put(ws, f"E{r}", f"=B{r}*D{r}", fmt=LOCAL)
+            put(ws, f"F{r}", "=" + self.lookup(R["st_min_l"], R["st_key"], f'A{r}&"|{self.grades[0]}"'), color=GREEN,
+                fmt=LOCAL)
+            put(ws, f"G{r}", f"=F{r}/E{r}-1", fmt=PCT1, bold=True)
+            put(ws, f"H{r}", C.STATUTORY_MINIMUM[t.country]["source"], color=MUTED, italic=True)
+            self.check("Legal floors", f"{t.country} statutory minimum, full-time year", t.annual_local, f"'Legal floors'!E{r}")
+            self.check("Legal floors", f"{t.country} headroom over the statutory minimum", t.headroom, f"'Legal floors'!G{r}")
+            r += 1
+        put(ws, f"A{r}", "Germany: hourly minimum over a 40-hour week; Spain: monthly over 14 payments. Italy has no "
+                         "statutory minimum.", color=MUTED, italic=True)
+
+        r += 3
+        put(ws, f"A{r}", "CCNL Terziario (Confcommercio): monthly minimum by level", bold=True, size=11)
+        r += 1
+        header(ws, r, ["Level", f"From {C.CCNL_TRANCHE[7:].replace('_', '-')}",
+                       f"From {C.CCNL_TRANCHE_LATEST[7:].replace('_', '-')}"], height=30)
+        r += 1
+        table = pd.read_csv(C.CCNL_TERZIARIO, dtype={"livello": str})
+        first = r
+        for t in table.itertuples(index=False):
+            put(ws, f"A{r}", t.livello, color=BLUE)
+            put(ws, f"B{r}", getattr(t, C.CCNL_TRANCHE), color=BLUE, fmt="#,##0.00")
+            put(ws, f"C{r}", getattr(t, C.CCNL_TRANCHE_LATEST), color=BLUE, fmt="#,##0.00")
+            r += 1
+        last = r - 1
+        put(ws, f"A{r}", "Payments a year")
+        put(ws, f"B{r}", C.CCNL_PAYMENTS, color=BLUE, fmt=COUNT)
+        put(ws, f"M{first}", f"From controlli-cedolini at commit {C.CCNL_COMMIT}, pinned by checksum: base pay, "
+                             "contingenza, EDR and other elements, rebuilt from the signatories' circular of 29 March 2024.",
+            color=MUTED, italic=True)
+        R["cc_lvl"], R["cc_now"], R["cc_latest"] = (f"'Legal floors'!$A${first}:$A${last}",
+                                                    f"'Legal floors'!$B${first}:$B${last}",
+                                                    f"'Legal floors'!$C${first}:$C${last}")
+        pay = f"'Legal floors'!$B${r}"
+
+        r += 3
+        put(ws, f"A{r}", "Italy: every role's range minimum against the CCNL minimum of its level", bold=True, size=11)
+        r += 1
+        header(ws, r, ["Key", "Role", "Grade", "CCNL level", "Range minimum", "CCNL minimum, a year",
+                       "CCNL minimum, latest", "Headroom", "Headroom, latest", "Paid below the CCNL today",
+                       "Added cost of the CCNL floor"], height=44)
+        r += 1
+        first = r
+        cc = o["ccnl"]
+        for t in cc.itertuples(index=False):
+            put(ws, f"A{r}", f'="{t.department}|{t.job_level}"')
+            put(ws, f"B{r}", t.role, color=BLUE)
+            put(ws, f"C{r}", "=" + self.lookup(R["role_grade"], R["role_key"], f"A{r}"), color=GREEN)
+            put(ws, f"D{r}", t.ccnl_level, color=BLUE)
+            put(ws, f"E{r}", "=" + self.lookup(R["st_min"], R["st_key"], f'"IT|"&C{r}'), color=GREEN, fmt=EUR)
+            put(ws, f"F{r}", "=" + self.lookup(R["cc_now"], R["cc_lvl"], f"D{r}") + f"*{pay}", fmt=EUR)
+            put(ws, f"G{r}", "=" + self.lookup(R["cc_latest"], R["cc_lvl"], f"D{r}") + f"*{pay}", fmt=EUR)
+            put(ws, f"H{r}", f"=E{r}/F{r}-1", fmt=PCT1, bold=True)
+            put(ws, f"I{r}", f"=E{r}/G{r}-1", fmt=PCT1)
+            for letter, key in (("F", "ccnl_annual"), ("H", "headroom"), ("I", "headroom_latest")):
+                self.check("Legal floors", f"IT {t.role} {key.replace('_', ' ')}", getattr(t, key), f"'Legal floors'!{letter}{r}")
+            r += 1
+        last = r - 1
+        for letter in ("H", "I"):
+            ws.conditional_formatting.add(f"{letter}{first}:{letter}{last}", CellIsRule(
+                operator="lessThan", formula=["0"], fill=PatternFill("solid", fgColor="F5C6C2")))
+        R["lf_key"], R["lf_annual"] = f"'Legal floors'!$A${first}:$A${last}", f"'Legal floors'!$F${first}:$F${last}"
+        self.lf_rows = (first, last)
+        put(ws, f"A{r + 1}", "Below zero: the grade's range starts under the agreement for that role. The advertised "
+                             "range then starts at the CCNL minimum (Job ads), and the role's pay cannot go below it.",
+            color=MUTED, italic=True)
+
+    def floors_people(self, ws):
+        R = self.refs
+        first, last = self.lf_rows
+        people = self.o["ccnl_people"].set_index("role")
+        for r in range(first, last + 1):
+            role = ws[f"B{r}"].value
+            crit = f'{R["e_c"]},"IT",{R["e_dep"]},"{role.rsplit(" ", 1)[0]}",{R["e_lev"]},"{role.rsplit(" ", 1)[1]}"'
+            put(ws, f"J{r}", f"=SUMIFS({R['e_ccnl_below']},{crit})", fmt=COUNT)
+            put(ws, f"K{r}", f"=SUMIFS({R['e_ccnl_extra']},{crit})", fmt=EUR)
+            self.check("Legal floors", f"IT {role} paid below the CCNL", people.loc[role, "below_ccnl"], f"'Legal floors'!J{r}")
+            self.check("Legal floors", f"IT {role} added cost of the CCNL floor", people.loc[role, "extra_to_ccnl"],
+                       f"'Legal floors'!K{r}")
+        put(ws, f"A{last + 3}", "Total", bold=True)
+        put(ws, f"J{last + 3}", f"=SUM(J{first}:J{last})", fmt=COUNT, bold=True)
+        put(ws, f"K{last + 3}", f"=SUM(K{first}:K{last})", fmt=EUR, bold=True)
+        ws.freeze_panes = "A4"
+
     # ---- Equal value: gender pay gap by grade ------------------------------------------------------
     def equal_value(self, ws):
         R, t = self.refs, self.o["gaps"].set_index(["country", "grade"])
@@ -651,10 +761,10 @@ class Model:
               "The grade's range in local currency, rounded outwards; Poland advertises monthly gross pay, the others "
               "annual. Full-time equivalents.")
         widths(ws, {"A": 26, "B": 22, "C": 7, "D": 8, "E": 9, "F": 8, **{col(k): 12 for k in range(7, 13)}, "M": 46,
-                    "N": 50})
+                    "N": 50, "O": 14})
         header(ws, 4, ["Key", "Role", "Grade", "Country", "Currency", "Per", "Minimum, local", "Maximum, local",
                        "Annual from", "Annual to", "Monthly from", "Monthly to", "Text for the advertisement",
-                       "As the local job market writes it"], height=30)
+                       "As the local job market writes it", "Legal floor (CCNL), local"], height=30)
         r = 5
         for t in a.itertuples(index=False):
             put(ws, f"A{r}", f'=D{r}&"|"&C{r}')
@@ -666,10 +776,13 @@ class Model:
             put(ws, f"F{r}", "=" + self.lookup(R["c_period"], R["c_codes"], f"D{r}"), color=GREEN)
             put(ws, f"G{r}", "=" + self.lookup(R["st_min_l"], R["st_key"], f"A{r}"), color=GREEN, fmt=LOCAL)
             put(ws, f"H{r}", "=" + self.lookup(R["st_max_l"], R["st_key"], f"A{r}"), color=GREEN, fmt=LOCAL)
+            ad_key = f'"{dep}|{lev}"'
+            put(ws, f"O{r}", f'=IF(D{r}="IT",{self.lookup(R["lf_annual"], R["lf_key"], ad_key)},0)',
+                color=GREEN, fmt=LOCAL)
             step = self.lookup(R["c_step"], R["c_codes"], f"D{r}")
-            put(ws, f"I{r}", f"=ROUNDDOWN(G{r}/{step},0)*{step}", fmt=LOCAL)
+            put(ws, f"I{r}", f"=ROUNDDOWN(MAX(G{r},O{r})/{step},0)*{step}", fmt=LOCAL)
             put(ws, f"J{r}", f"=ROUNDUP(H{r}/{step},0)*{step}", fmt=LOCAL)
-            put(ws, f"K{r}", f"=ROUNDDOWN(G{r}/12/{R['month_step']},0)*{R['month_step']}", fmt=LOCAL)
+            put(ws, f"K{r}", f"=ROUNDDOWN(MAX(G{r},O{r})/12/{R['month_step']},0)*{R['month_step']}", fmt=LOCAL)
             put(ws, f"L{r}", f"=ROUNDUP(H{r}/12/{R['month_step']},0)*{R['month_step']}", fmt=LOCAL)
             put(ws, f"M{r}", (f'=E{r}&" "&TEXT(IF(F{r}="month",K{r},I{r}),"#,##0")&" – "'
                               f'&TEXT(IF(F{r}="month",L{r},J{r}),"#,##0")&" gross per "&F{r}&", full time"'))
@@ -683,7 +796,7 @@ class Model:
             self.check("Job ads", f"{t.role} {t.country} text", t.text, f"'Job ads'!M{r}")
             r += 1
         ws.freeze_panes = "C5"
-        ws.auto_filter.ref = f"A4:N{r - 1}"
+        ws.auto_filter.ref = f"A4:O{r - 1}"
 
     # ---- Reconciliation and cover ------------------------------------------------------------------
     def reconciliation(self, ws):
@@ -744,6 +857,8 @@ class Model:
                            "mix and pay within the same role.",
             "Structure": "Grade index, country level and the 28 ranges, with a chart per country.",
             "Job ads": "The range to publish for every role in every country, and the sentence for the advertisement.",
+            "Legal floors": "Statutory minimum wages, and in Italy every role's range against the CCNL Terziario "
+                            "minimum of its level.",
             "Employees": "One row per employee: current band, new range, compa-ratio, status, cost.",
             "Roles": "Job evaluation scores, points, grade and market occupation for the 36 roles.",
             "Current bands": "The company's midpoints today, by country, family and level.",

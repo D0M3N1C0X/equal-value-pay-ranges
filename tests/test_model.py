@@ -101,8 +101,10 @@ def test_advertised_ranges_contain_the_real_ones(out):
     a, st = out["ads"], out["structure"].set_index(["country", "grade"])
     for t in a.itertuples():
         x = st.loc[(t.country, t.grade)]
-        assert t.annual_min <= x["min_local"] <= x["max_local"] <= t.annual_max
-        assert t.monthly_min * 12 <= x["min_local"] and t.monthly_max * 12 >= x["max_local"]
+        lo = max(x["min_local"], t.floor)
+        assert t.annual_min <= lo <= x["max_local"] <= t.annual_max
+        assert t.monthly_min * 12 <= lo and t.monthly_max * 12 >= x["max_local"]
+        assert t.floor == 0 or t.country == "IT"
         assert t.annual_min % C.AD_STEP[t.currency] == 0 and t.monthly_min % C.AD_MONTHLY_STEP == 0
     assert len(a) == 36 * len(C.ENTITIES)
 
@@ -152,3 +154,37 @@ def test_gap_by_grade_matches_a_direct_count(out):
     assert row["gap_before"] == pytest.approx(1 - d.loc[f, "salary"].mean() / d.loc[m, "salary"].mean(), **APPROX)
     assert row["gap_after"] == pytest.approx(1 - after[f].mean() / after[m].mean(), **APPROX)
     assert row["gap_after"] < row["gap_before"]          # lifting to the minimum helps women in this grade
+
+
+def test_statutory_minimum_wages_sit_below_every_range(out):
+    t = out["statutory"].set_index("country")
+    assert t.loc["DE", "annual_local"] == pytest.approx(13.90 * 40 * 52)
+    assert t.loc["ES", "annual_local"] == pytest.approx(1_221 * 14)
+    assert t.loc["PL", "annual_local"] == pytest.approx(4_806 * 12)
+    assert (t["headroom"] > 0).all()
+
+
+def test_ccnl_floors_use_the_pinned_table_and_the_level_of_each_role(out):
+    cc = out["ccnl"].set_index("role")
+    assert len(cc) == 36
+    assert cc.loc["Customer Service L1", "ccnl_level"] == "4"
+    assert cc.loc["Customer Service L1", "ccnl_annual"] == pytest.approx(1781.68 * 14)   # 4th level, Nov 2025
+    assert cc.loc["Tech L1", "headroom"] < 0              # grade A starts below the 3rd level's minimum
+    assert (cc["headroom_latest"] < cc["headroom"]).all()  # the 2027 tranche only raises the floor
+
+
+def test_italian_adverts_never_start_below_the_ccnl(out):
+    a = out["ads"]
+    it = a[a["country"] == "IT"].set_index("role")
+    cc = out["ccnl"].set_index("role")
+    assert (it["annual_min"] >= cc["ccnl_annual"].reindex(it.index) - C.AD_STEP["EUR"]).all()
+    assert it.loc["Tech L1", "annual_min"] >= cc.loc["Tech L1", "ccnl_annual"] - C.AD_STEP["EUR"]
+    assert (a.loc[a["country"] != "IT", "floor"] == 0).all()
+
+
+def test_ccnl_people_add_up(out):
+    x = out["ccnl_people"]
+    p = out["positions"]
+    assert x["below_ccnl"].sum() <= (p["country"] == "IT").sum()
+    assert (x["extra_to_ccnl"] >= 0).all()
+    assert x.loc[x["role"] == "Sales L1", "extra_to_ccnl"].iloc[0] > 0

@@ -25,6 +25,14 @@ KIT_REPO = "https://github.com/D0M3N1C0X/pay-transparency-readiness-kit"
 KIT_COMMIT = "e0c7bef"
 EVALUATION_SHA256 = "7c4b4ee03db9481893374b9100c8b4a75c4a44b1688b20f9b726df2874c628b0"
 
+# The minimum pay of Italy's CCNL Terziario (Confcommercio) by level, as controlli-cedolini reconstructs it from
+# the signatories' circular: same file, pinned by checksum.
+CCNL_TERZIARIO = DATA / "source" / "ccnl_terziario.csv"
+CCNL_REPO = "https://github.com/D0M3N1C0X/controlli-cedolini"
+CCNL_COMMIT = "93d3b00"
+CCNL_SHA256 = "8ee52ec44586e519f530e7b73d6985b836647fa0bbfcec30992d30c1de1818b0"
+CCNL_MAP = DATA / "ccnl_map.csv"
+
 SNAPSHOT = date(2026, 6, 30)          # workers on the payroll that day, as in the kit
 ENTITIES = {"IT": "IT · Milan", "PL": "PL · Kraków", "DE": "DE · Munich", "ES": "ES · Barcelona"}
 DEPARTMENTS = ["Customer Service", "Operations", "Tech", "Sales", "Finance", "HR"]
@@ -68,6 +76,20 @@ LEVEL_GRADES = ["A", "B", "C", "D", "E"]
 MIN_PROGRESSION = 0.08
 # Range spread (maximum / minimum - 1) by grade: narrower at entry grades, wider at the top.
 SPREAD = {"A": 0.30, "B": 0.30, "C": 0.30, "D": 0.40, "E": 0.40, "F": 0.50, "G": 0.60}
+
+# ---- Legal floors: no range may start below what the law or the collective agreement requires ---------------
+# Statutory minimum wages in force in 2026, as each law states them, and the full-time year they are converted on.
+# Italy has no statutory minimum: its floor is the sector agreement, by level (CCNL_* above).
+STATUTORY_MINIMUM = {
+    "PL": {"amount": 4_806, "per": "month", "periods": 12, "source": "Council of Ministers regulation of 11 Sept 2025"},
+    "DE": {"amount": 13.90, "per": "hour", "periods": 40 * 52, "source": "Fünfte Mindestlohnanpassungsverordnung"},
+    "ES": {"amount": 1_221, "per": "month", "periods": 14, "source": "Real Decreto 126/2026, 14 payments"},
+}
+# The CCNL minimum is monthly over 14 payments (13th and 14th month). The tranche in force on the snapshot, and the
+# latest one the table holds: a range set in mid-2026 must still clear the agreement in 2027.
+CCNL_PAYMENTS = 14
+CCNL_TRANCHE = "minimo_2025_11"
+CCNL_TRANCHE_LATEST = "minimo_2027_02"
 
 # ---- Gender pay gap by category of equal value (Article 9) -----------------------------------------------
 # As in pay-transparency-readiness-kit: a gap of 5% or more in a category, unexplained, triggers a joint pay
