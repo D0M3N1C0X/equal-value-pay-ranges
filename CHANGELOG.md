@@ -1,0 +1,52 @@
+# Changelog
+
+What changed in the case and why, newest first. Figures quoted are the ones the pipeline produced at the time.
+
+## December 2026: depth for professionals
+
+- **The women's pay gap in each grade** (report section 6, sheet *Equal value*): each grade is a category of workers
+  of equal value under Article 9. Grades with a women's gap of 5% or more in base pay: 11 today, 8 once everyone is
+  at the new minimum. The gap after the lift is split into role mix and pay within the role, which sum to it.
+- **Legal floors** (section 7, sheet *Legal floors*): every range is checked against the statutory minimum in
+  Poland, Germany and Spain, and in Italy against the CCNL Terziario minimum of the role's level, copied with its
+  checksum from controlli-cedolini. Five Italian roles have a range that starts below the agreement today, seven by
+  February 2027: their advertised range now starts at the CCNL minimum. 120 Italian salaries sit below it.
+- **Implementation over two pay reviews** (section 8, sheet *Implementation*): a merit matrix by rating and
+  position in the range, country merit budgets and on-costs from workforce-cost-model, catch-up for pay below the
+  minimum in two steps. Two reviews cost €13.3M in pay (€16.9M with on-costs), €3.52M of it catch-up; flagged
+  grades fall to 3.
+- **Robustness** (section 9, `src/robustness.py`): eight drivers moved low and high one at a time. The
+  large-employer premium moves the cost to the minimum most, from €1.3M without it to €7.9M at the highest
+  published ratio.
+- **Adverts in the local language**: each range is also written the way its market writes it, in Italian, Polish,
+  German and Spanish (`RAL 27.500 – 36.000 € lordi annui, tempo pieno`), in the finder, the range builder and the
+  workbook.
+- **One-page brief** (`deliverables/brief.pdf`): the decision for the head of reward, built from the report's own
+  figures.
+- **Method, verification, playbook and templates**: method sections 8 to 12, verification entries P20 to P31, a
+  90-day playbook and five templates (data request, decision record, range policy, letter for pay above the
+  maximum, advert wording).
+- **Repository**: security policy, CodeQL on the Python, the JavaScript and the workflows, Dependabot for actions
+  and security fixes, a read-only token in CI. Workbook tests evaluate the formulas once and compile single
+  formulas instead of recalculating the workbook.
+- Reconciliation grows from 1,315 to 2,117 checks, all matching.
+
+## 9 December 2026
+
+- README: part of one system, the block generated from the portfolio map (9 December).
+- Range builder: pay ranges of equal value on any employer's payroll, in the browser, its JavaScript checked
+  against `src/own_ranges.py` (9 December).
+
+## October 2026
+
+- Accessibility fixes to WCAG 2.2 AA found by axe (24 October).
+- Editorial pass: cover, a README that leads with why it matters, pages and charts in the portfolio identity;
+  Article 5 stated as written (23 October).
+- Reconciliation, LibreOffice recalculation and byte-stable files through excel-twin; reconciliation values stored
+  with 12 significant digits (8 October).
+
+## September 2026
+
+- First version: the shared organisation and the kit's job evaluation, Eurostat snapshots, market pricing, one
+  range per grade and country, the Excel model reconciled with pandas, the report with four figures, the pay range
+  finder and Tableau extracts, the method, CI and the Pages site (30 September).
