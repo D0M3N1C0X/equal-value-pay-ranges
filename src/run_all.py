@@ -9,6 +9,7 @@ outputs.
 """
 import time
 
+import build_brief
 import build_report
 import build_site
 import build_tool
@@ -25,9 +26,10 @@ def main() -> None:
     print(f"workbook -> deliverables/equal_value_pay_ranges.xlsx ({len(m.checks)} reconciliation checks)")
     rob = robustness.write()
     print(f"robustness -> reports/robustness.csv ({len(rob) - 1} scenarios)")
-    build_report.write(out, rob)
+    facts = build_report.write(out, rob)
     report_html.build()
-    print("report -> reports/report.md, reports/index.html, reports/figures/")
+    build_brief.build(out, facts, rob)
+    print("report -> reports/report.md, reports/index.html, reports/figures/; brief -> deliverables/brief.html")
     build_site.write_site(out)
     build_site.write_tableau(out)
     print("site -> site/ads.html; tableau -> tableau/*.csv")
