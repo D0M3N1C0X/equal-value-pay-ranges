@@ -30,6 +30,13 @@ def test_readme_quotes_current_figures(out, tmp_path):
         f"reconciled on {n_checks:,} checks",
         f"for {f['headcount']:,} employees",
     ]
+    q = B.plan_facts(out)
+    expected += [
+        f"{q['flag_before']} today, {q['flag_after']} at the new minimum, {q['flag_plan']} after two reviews",
+        f"Two reviews cost {B.m(q['total'], 1)} in pay, {B.m(q['catch_up'], 2)} of it catch-up",
+        f"In Italy {len(q['ccnl_short'])} roles start below the CCNL Terziario minimum "
+        f"({len(q['ccnl_short_latest'])} by 2027)",
+    ]
     missing = [e for e in expected if e not in README]
     assert not missing, f"README is out of date: {missing}"
     assert f"{n_checks:,}\n  checks" in METHOD or f"{n_checks:,} checks" in METHOD, "docs/method.md quotes a stale count"

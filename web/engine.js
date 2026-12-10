@@ -78,6 +78,15 @@ export function summary(workers, placed) {
 
 export const roundOut = (lo, hi, step) => [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 
+// The advertised range as the country's job market writes it (config.AD_LOCAL); null for other countries.
+// Digits grouped by three by hand, not with toLocaleString, so the text is the same in every browser and in Python.
+export function localText(c, lo, hi, cfg) {
+  const rule = (cfg.ad_local || {})[c];
+  if (!rule) return null;
+  const n = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, rule.sep);
+  return `${rule.prefix}${n(lo)} – ${n(hi)}${rule.suffix}`;
+}
+
 export function adverts(workers, st, cfg) {
   const rows = [];
   for (const c of Object.keys(st)) {
@@ -85,9 +94,11 @@ export function adverts(workers, st, cfg) {
     const roles = sorted(workers.filter((w) => w.country === c).map((w) => `${w.role}\u0000${w.grade}`));
     for (const key of roles) {
       const [role, g] = key.split("\u0000"), r = st[c][g];
-      rows.push({ country: c, role, grade: g, currency: cur, period: cfg.ad_period[c] || "year",
-        annual: roundOut(r.min, r.max, cfg.ad_step[cur] || cfg.ad_step.EUR),
-        monthly: roundOut(r.min / 12, r.max / 12, cfg.ad_monthly_step) });
+      const period = cfg.ad_period[c] || "year";
+      const annual = roundOut(r.min, r.max, cfg.ad_step[cur] || cfg.ad_step.EUR);
+      const monthly = roundOut(r.min / 12, r.max / 12, cfg.ad_monthly_step);
+      rows.push({ country: c, role, grade: g, currency: cur, period, annual, monthly,
+        local: localText(c, ...(period === "month" ? monthly : annual), cfg) });
     }
   }
   return rows;

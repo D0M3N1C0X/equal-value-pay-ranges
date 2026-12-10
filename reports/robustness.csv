@@ -1,0 +1,18 @@
+driver,setting,label,to_min,below,above_max,catch_up,grades_flagged
+As in config.py,base,,3024366.75,824,3476548.54,3524379.4,3
+Range spread,low,10 points narrower,4619048.34,1097,4514798.61,5321111.26,2
+Range spread,high,10 points wider,1950344.83,617,2715819.7,2283202.68,6
+Positioning or market level,low,95% of market,1756376.82,569,5192441.17,1995751.87,5
+Positioning or market level,high,105% of market,4854426.0,1133,2280010.48,5691590.25,2
+Large-employer premium,low,none,1290120.12,452,6281498.94,1443471.75,5
+Large-employer premium,high,"highest published, 20%",7917787.82,1507,1335732.69,9268876.57,2
+Progression between grades,low,5%,2990328.03,803,3393303.88,3491152.29,3
+Progression between grades,high,11%,3283656.36,866,3664630.28,3782745.54,3
+Update to mid-2026,low,none,2517246.62,729,4421037.51,2882070.85,4
+Update to mid-2026,high,a full year,3628834.88,943,2690518.87,4291684.23,2
+Euro against zloty,low,5% weaker zloty,2968166.96,794,4307874.61,3408416.22,3
+Euro against zloty,high,5% stronger zloty,3122966.82,868,2787760.72,3721992.31,3
+Merit budget,low,half,3024366.75,824,3476548.54,4682699.9,4
+Merit budget,high,one and a half times,3024366.75,824,3476548.54,2678466.28,2
+Catch-up at the first review,low,a quarter of the gap,3024366.75,824,3476548.54,3546841.71,3
+Catch-up at the first review,high,all of it,3024366.75,824,3476548.54,3544174.1,3

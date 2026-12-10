@@ -36,7 +36,7 @@ jobs:
         run: |
           cp reports/index.html site/index.html
           cp -r reports/figures site/figures
-          cp deliverables/equal_value_pay_ranges.xlsx site/
+          cp deliverables/equal_value_pay_ranges.xlsx deliverables/brief.pdf site/
           # the range builder, step 3 of the pay transparency path, with its sample employer
           mkdir -p site/tool
           cp -R web/* site/tool/

@@ -22,7 +22,9 @@ SAMPLE_COLUMNS = ["worker_id", "country", "role", "gender", "fte", "base_pay"]
 
 def market(out: dict) -> dict:
     st = out["structure"]
-    return {c: {r.grade: float(r.mid_local) for r in st[st["country"] == c].itertuples(index=False)} for c in C.ENTITIES}
+    # Rounded to the cent: the last binary digits of the midpoints differ between CPUs, and the committed files must not.
+    return {c: {r.grade: round(float(r.mid_local), 2) for r in st[st["country"] == c].itertuples(index=False)}
+            for c in C.ENTITIES}
 
 
 def cfg(out: dict) -> dict:
@@ -30,6 +32,7 @@ def cfg(out: dict) -> dict:
         "grades": [[floor, g] for floor, g in C.GRADES], "factors": C.FACTORS, "weights": C.FACTOR_WEIGHTS,
         "spread": C.SPREAD, "min_progression": C.MIN_PROGRESSION,
         "ad_step": C.AD_STEP, "ad_monthly_step": C.AD_MONTHLY_STEP, "ad_period": C.AD_PERIOD,
+        "ad_local": {c: {k: v for k, v in r.items() if k != "why"} for c, r in C.AD_LOCAL.items()},
         "currency": C.CURRENCY, "entities": C.ENTITIES, "market": market(out),
         "market_note": f"Eurostat SES {C.MARKET_YEAR}, aged to {C.SNAPSHOT.isoformat()}, large employers",
     }

@@ -7,13 +7,15 @@
   <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/"><b>Build ranges on your own payroll</b></a> ·
   <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/ads.html">Find the range for a vacancy</a> ·
   <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/">Read the report</a> ·
-  <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/raw/main/deliverables/equal_value_pay_ranges.xlsx">Excel model</a>
+  <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/raw/main/deliverables/equal_value_pay_ranges.xlsx">Excel model</a> ·
+  <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/raw/main/deliverables/brief.pdf">One-page brief</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/D0M3N1C0X/equal-value-pay-ranges/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-0071e3">
   <img alt="Market data: Eurostat" src="https://img.shields.io/badge/market%20data-Eurostat-5e5ce6">
+  <a href="https://github.com/D0M3N1C0X/equal-value-pay-ranges/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/D0M3N1C0X/equal-value-pay-ranges/actions/workflows/codeql.yml/badge.svg"></a>
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6e6e73">
 </p>
 
@@ -42,13 +44,17 @@ for every role.
 |---|---|
 | **The bands pay the family, not the job.** At the same level Tech's midpoint is 39% above Customer Service's; inside one grade of equal value, midpoints differ by up to 74%. | **One scale, four markets.** Against large employers for the same occupations, payroll is +13.6% in Poland, −1.0% in Spain, −7.0% in Italy and −9.7% in Germany. The bands put Poland at 81% of Italy; the market at 66%. |
 | **Bringing everyone to the new minimum costs €3.02M a year for 824 people, 58% of it for women.** In Italy 42% of women fall below the minimum against 26% of men. | **739 people sit above their new maximum, €3.48M a year, 66% of it in Poland**: pay protected, not cut, while the ranges catch up. |
+| **The minimum alone does not close the gender gap; two reviews nearly do.** Grades with a women's gap of 5% or more: 11 today, 8 at the new minimum, 3 after two reviews in which merit favours pay low in the range. | **Two reviews cost €13.3M in pay, €3.52M of it catch-up** on top of the merit budget. In Italy 5 roles start below the CCNL Terziario minimum (7 by 2027): their range starts at the agreement. |
 
 <img alt="One pay scale, four markets" src="reports/figures/01_market_position.svg" width="100%">
+
+<img alt="Grades with a women's gap of 5% or more: 11 today, 3 after two reviews" src="reports/figures/05_gap_steps.svg" width="100%">
 
 ## The range for any vacancy
 
 Recruiters pick an entity, a family and a level and get the range to publish and a sentence to paste into the job
-advertisement, in the form each country's job market expects.
+advertisement, in English and as the country's job market writes it: *RAL 27.500 – 36.000 € lordi annui, tempo
+pieno* in Milan, *6 400 – 8 500 zł brutto miesięcznie, pełny etat* in Kraków.
 
 <p align="center"><a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/ads.html"><img alt="The pay range finder: entity, family and level in, the range to publish and the sentence for the advert out." src="site-assets/tool.webp" width="100%"></a></p>
 
@@ -66,8 +72,10 @@ the advert sentence for every role, and an Excel file. Nothing is uploaded. The 
 
 | Deliverable | For | What is in it |
 |---|---|---|
-| [`equal_value_pay_ranges.xlsx`](deliverables/equal_value_pay_ranges.xlsx) | the reward team | Ten sheets: summary, the 28 ranges with a chart per country, the range to advertise for all 144 role-country pairs, every employee against the new range, the roles and their evaluation, the current bands, the Eurostat inputs and a reconciliation sheet. **Every figure is a live formula**: change a spread, a positioning or a factor weight and the structure recalculates. |
-| [Report](reports/report.md) | the HR director | Answer first: how the bands are built, the market by country, the new structure, who moves and what it costs, advertised ranges, recommendations, method and limits. |
+| [`brief.pdf`](deliverables/brief.pdf) | the head of reward | One page: what is wrong today, the cost over two reviews, the gender gap, the legal floors, the decisions to take and the number to check first. |
+| [`equal_value_pay_ranges.xlsx`](deliverables/equal_value_pay_ranges.xlsx) | the reward team | Thirteen sheets: summary, the women's gap by grade, the two reviews employee by employee, the 28 ranges with a chart per country, the range to advertise for all 144 role-country pairs in English and the local language, the legal floors, every employee against the new range, the roles, the current bands, the Eurostat inputs and a reconciliation sheet. **Every figure is a live formula**: change a spread, a positioning, a merit budget or a factor weight and everything recalculates. |
+| [Report](reports/report.md) | the HR director | Answer first: how the bands are built, the market by country, the new structure, who moves and what it costs, advertised ranges, the gender gap by grade, legal floors, implementation over two reviews, how sure the answer is, recommendations, method and limits. |
+| [Playbook](docs/playbook.md) and [templates](templates/) | the team that implements it | From data to the first review in 90 days: data request, decision record, range policy for Article 6, the letter to people above the maximum, advert wording in four languages. |
 | [Range builder](web/) | the reward team, on its own payroll | The structure, the positions, the costs and the advert ranges on any payroll and role grid, in the browser, with an Excel download. English and Italian. |
 | [Pay range finder](site/ads.html) | recruiters | One HTML page: pick an entity, a family and a level, get the range to publish and a sentence to paste into the advertisement. |
 | [`tableau/`](tableau/) | a live dashboard | Tidy extracts and a build sheet for Tableau Public. |
@@ -84,7 +92,11 @@ the advert sentence for every role, and an Excel file. Nothing is uploaded. The 
   penetration for 3,443 employees, costed by country, gender and family.
 - **The country level is fitted on grades A–E**, because ISCO group 1 puts every manager in one average.
 - **Pay above the new maximum is protected, not cut**: red circles wait for the ranges to catch up.
-- **Poland advertises monthly pay**, the others annual, as their job markets do.
+- **Poland advertises monthly pay**, the others annual, as their job markets do, each in its own language and form.
+- **The CCNL is a floor inside the grade.** In Italy a role whose agreement minimum sits above its grade's minimum
+  keeps the grade's range but starts at the CCNL: equal value does not override a collective agreement.
+- **Merit closes what the minimum cannot.** The gap left at the minimum is mostly role mix, women low in the range;
+  a matrix that gives more to pay low in the range, within the same budget, is what moves it.
 
 Full reasoning in [docs/method.md](docs/method.md).
 
@@ -92,7 +104,8 @@ Full reasoning in [docs/method.md](docs/method.md).
 
 | | |
 |---|---|
-| **Two engines, one answer** | pandas and the Excel model's live formulas, reconciled on 1,315 checks and recalculated in CI by LibreOffice |
+| **Two engines, one answer** | pandas and the Excel model's live formulas, reconciled on 2,117 checks and recalculated in CI by LibreOffice |
+| **Tested against its own assumptions** | eight assumptions moved low and high, the whole model run again; the large-employer premium moves the cost most, so it is the first number to replace |
 | **Every external fact sourced** | Eurostat API snapshots kept with their address and retrieval date; a [verification register](docs/verification.md) for the rest |
 | **A client-ready workbook** | inputs in blue, formulas in black, assumptions in one Settings sheet, a chart per country, no dynamic arrays |
 | **Reproducible** | one command rebuilds every output; CI fails if a rebuilt file differs from the committed one |
@@ -117,7 +130,7 @@ flowchart LR
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-python src/run_all.py        # about ten seconds
+python src/run_all.py        # about twenty seconds
 pip install -r requirements-dev.txt
 pytest                       # includes a sample workbook calculated in pure Python
 ```
@@ -127,23 +140,28 @@ The reconciliation check, the LibreOffice recalculation and the byte-stable work
 
 ```
 ├── data/
-│   ├── source/            employees (hr-people-analytics) and job evaluation (kit), checksums pinned
+│   ├── source/            employees (hr-people-analytics), job evaluation (kit) and CCNL minimums
+│   │                      (controlli-cedolini), checksums pinned
 │   ├── isco_map.csv       the occupation that stands in for each role, with a rationale
+│   ├── ccnl_map.csv       the CCNL Terziario level of each role, with a rationale
 │   └── raw/eurostat/      API snapshots with address and retrieval date
 ├── src/
 │   ├── config.py          every assumption in one place
 │   ├── model.py           roles, market, grade index, structure, positions, advertised ranges
 │   ├── build_workbook.py  the Excel model and its reconciliation sheet
 │   ├── check_workbook.py  proves the formulas reproduce pandas
+│   ├── robustness.py      eight assumptions moved low and high, the model run again
 │   ├── build_report.py    the report and its figures
+│   ├── build_brief.py     the one-page brief (tools/render_brief.py makes the PDF)
 │   ├── build_site.py      the pay range finder and the Tableau extracts
 │   ├── fetch_eurostat.py  refreshes the snapshots (optional)
 │   └── run_all.py         the whole pipeline
-├── deliverables/          the workbook
+├── deliverables/          the workbook and the brief
 ├── reports/               the report, its HTML page and figures
 ├── site/                  the pay range finder
 ├── tableau/               extracts and the build sheet
-├── docs/                  method and verification register
+├── docs/                  method, verification register and playbook
+├── templates/             the forms the playbook uses
 └── tests/
 ```
 
@@ -154,7 +172,7 @@ The reconciliation check, the LibreOffice recalculation and the byte-stable work
 
 <a href="https://d0m3n1c0x.github.io/map/#map-equal-value-pay-ranges"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://d0m3n1c0x.github.io/map/img/equal-value-pay-ranges-dark.svg">
-  <img alt="Map of the portfolio with equal-value-pay-ranges highlighted: takes from hr-people-analytics, pay-transparency-readiness-kit, excel-twin; gives to nothing, it is where the chain ends." src="https://d0m3n1c0x.github.io/map/img/equal-value-pay-ranges-light.svg" width="100%">
+  <img alt="Map of the portfolio with equal-value-pay-ranges highlighted: takes from hr-people-analytics, pay-transparency-readiness-kit, controlli-cedolini, workforce-cost-model, excel-twin; gives to nothing, it is where the chain ends." src="https://d0m3n1c0x.github.io/map/img/equal-value-pay-ranges-light.svg" width="100%">
 </picture></a>
 
 **On its own:** Pay ranges of equal value by grade and country, priced on Eurostat data, with a range finder for job ads.
@@ -162,7 +180,7 @@ The reconciliation check, the LibreOffice recalculation and the byte-stable work
 
 | | |
 |---|---|
-| **Takes from** | [hr-people-analytics](https://github.com/D0M3N1C0X/hr-people-analytics) (employee file) · [pay-transparency-readiness-kit](https://github.com/D0M3N1C0X/pay-transparency-readiness-kit) (job evaluation) · [excel-twin](https://github.com/D0M3N1C0X/excel-twin) (the check that every Excel figure matches Python) |
+| **Takes from** | [hr-people-analytics](https://github.com/D0M3N1C0X/hr-people-analytics) (employee file) · [pay-transparency-readiness-kit](https://github.com/D0M3N1C0X/pay-transparency-readiness-kit) (job evaluation) · [controlli-cedolini](https://github.com/D0M3N1C0X/controlli-cedolini) (CCNL minimums by level) · [workforce-cost-model](https://github.com/D0M3N1C0X/workforce-cost-model) (merit budgets and on-costs) · [excel-twin](https://github.com/D0M3N1C0X/excel-twin) (the check that every Excel figure matches Python) |
 | **Gives to** | the reader: it is where the chain ends |
 
 [See the whole map →](https://d0m3n1c0x.github.io/map/) · every arrow checked against the code

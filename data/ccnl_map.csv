@@ -1,0 +1,37 @@
+department,job_level,ccnl_level,rationale
+Customer Service,L1,4,contact centre agent: routine clerical work with customer contact (4th level)
+Customer Service,L2,4,"experienced agent: same tasks, more autonomy within set procedures (4th level)"
+Customer Service,L3,3,senior agent handling exceptions and complaints: skilled clerical work (3rd level)
+Customer Service,L4,2,team supervisor coordinating agents: specialist with coordination duties (2nd level)
+Customer Service,L5,1,manager of the function in the country: high autonomy and responsibility (1st level)
+Customer Service,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)
+Operations,L1,6,on-site labourer and freight handler: simple manual work (6th level)
+Operations,L2,5,lift-truck operator: qualified manual work with equipment (5th level)
+Operations,L3,4,senior operator: skilled work with some coordination of the shift (4th level)
+Operations,L4,2,supervisor and process specialist: specialist with coordination duties (2nd level)
+Operations,L5,1,manager of the function in the country: high autonomy and responsibility (1st level)
+Operations,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)
+Tech,L1,3,ICT support technician: skilled technical work (3rd level)
+Tech,L2,3,ICT operations technician: skilled technical work (3rd level)
+Tech,L3,2,ICT professional: specialist (2nd level)
+Tech,L4,1,lead or specialist ICT professional: high autonomy and responsibility (1st level)
+Tech,L5,Quadri,manager of the function in the country: quadro
+Tech,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)
+Sales,L1,3,B2B sales agent with targets and travel: skilled commercial work (3rd level)
+Sales,L2,3,sales agent: skilled commercial work (3rd level)
+Sales,L3,2,senior sales representative: specialist (2nd level)
+Sales,L4,1,sales team lead: high autonomy and responsibility (1st level)
+Sales,L5,Quadri,manager of the function in the country: quadro
+Sales,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)
+Finance,L1,4,accounting and bookkeeping clerk: routine clerical work (4th level)
+Finance,L2,3,financial associate professional: skilled clerical work (3rd level)
+Finance,L3,2,finance professional: specialist (2nd level)
+Finance,L4,1,lead or specialist finance professional: high autonomy and responsibility (1st level)
+Finance,L5,Quadri,manager of the function in the country: quadro
+Finance,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)
+HR,L1,4,HR administration clerk: routine clerical work (4th level)
+HR,L2,3,HR associate professional: skilled clerical work (3rd level)
+HR,L3,2,HR professional: specialist (2nd level)
+HR,L4,1,lead or specialist HR professional: high autonomy and responsibility (1st level)
+HR,L5,Quadri,manager of the function in the country: quadro
+HR,L6,Quadri,country head of the function: quadro (an executive would fall under the CCNL Dirigenti)

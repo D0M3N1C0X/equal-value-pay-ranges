@@ -158,3 +158,74 @@ def positions(rows, title, subtitle):
                 body.append(f'<text class="inbar" x="{x(start + share / 2):.1f}" y="{y + 21}" text-anchor="middle">{pct(share)}</text>')
             start += share
     return _svg(W, H, body, title)
+
+
+def tornado(rows, base, title, subtitle):
+    """rows: (driver, low label, low value, high label, high value), widest swing first. One bar per driver from the
+    base value to each end: the low setting blue, the high setting orange, each end labelled with its setting."""
+    W, top, band = 720, 112, 52
+    H = top + band * len(rows) + 56
+    x0, x1 = 236, W - 40
+    hi = max(max(r[2], r[4]) for r in rows) * 1.06
+    x = _scale(0, hi, x0, x1)
+    body = [f'<text class="title" x="24" y="34">{escape(title)}</text>',
+            f'<text x="24" y="56">{escape(subtitle)}</text>']
+    for k, (name, colour) in enumerate((("Low setting", "var(--s1)"), ("High setting", "var(--s2)"))):
+        lx = x0 + k * 140
+        body.append(f'<rect x="{lx}" y="74" width="12" height="12" rx="2" fill="{colour}"/>'
+                    f'<text x="{lx + 18}" y="84">{name}</text>')
+    step = 2e6 if hi > 6e6 else 1e6
+    v = 0.0
+    while v <= hi:
+        body.append(f'<line x1="{x(v):.1f}" y1="{top - 12}" x2="{x(v):.1f}" y2="{H - 50}" stroke="var(--grid)"/>')
+        body.append(f'<text class="muted" x="{x(v):.1f}" y="{H - 20}" text-anchor="middle">{m_eur(v, 0)}</text>')
+        v += step
+    for i, (driver, low_label, low, high_label, high) in enumerate(rows):
+        y = top + i * band
+        body.append(f'<text x="{x0 - 12}" y="{y + 16}" text-anchor="end">{escape(driver)}</text>')
+        for value, label, colour in ((low, low_label, "var(--s1)"), (high, high_label, "var(--s2)")):
+            a, b = sorted((x(base), x(value)))
+            body.append(f'<rect x="{a:.1f}" y="{y + 4}" width="{max(b - a, 1.5):.1f}" height="18" rx="3" fill="{colour}">'
+                        f'<title>{escape(driver)}, {escape(label)}: {m_eur(value, 2)}</title></rect>')
+            text = f"{label} · {m_eur(value, 1)}"
+            right = value >= base
+            tx, anchor = ((b, "end") if right and b + 6 * len(text) > W - 16 else (b + 6, "start")) if right else (a - 6, "end")
+            if not right and a - 6 * len(text) < 16:
+                tx, anchor = a, "start"
+            body.append(f'<text class="muted" x="{tx:.1f}" y="{y + 38}" text-anchor="{anchor}">{escape(text)}</text>')
+    body.append(f'<line x1="{x(base):.1f}" y1="{top - 12}" x2="{x(base):.1f}" y2="{H - 54}" stroke="var(--base)" '
+                f'stroke-width="1.5"/>')
+    body.append(f'<text class="muted" x="{x(base) + 6:.1f}" y="{H - 40}">as set: {m_eur(base, 2)}</text>')
+    return _svg(W, H, body, title)
+
+
+def gap_steps(rows, threshold, title, subtitle):
+    """rows: (label, today, after the lift, after two reviews) as signed gaps. Three marks per category on one line,
+    with the threshold either side of zero shaded."""
+    W, top, band = 720, 118, 34
+    H = top + band * len(rows) + 50
+    x0, x1 = 150, W - 96
+    widest = max(abs(v) for r in rows for v in r[1:])
+    lim = max(0.10, -(-widest // 0.05) * 0.05)       # the next 5% step beyond the widest gap
+    x = _scale(-lim, lim, x0, x1)
+    body = [f'<text class="title" x="24" y="34">{escape(title)}</text>',
+            f'<text x="24" y="56">{escape(subtitle)}</text>']
+    marks = (("Today", "var(--muted)", 4.5), ("After the lift", "var(--s2)", 5), ("After two reviews", "var(--s1)", 6))
+    for k, (name, colour, rad) in enumerate(marks):
+        lx = x0 + k * 160
+        body.append(f'<circle cx="{lx + 6}" cy="82" r="{rad}" fill="{colour}"/><text x="{lx + 18}" y="86">{name}</text>')
+    body.append(f'<rect x="{x(-threshold):.1f}" y="{top - 12}" width="{x(threshold) - x(-threshold):.1f}" '
+                f'height="{H - 50 - top + 12}" fill="var(--grid)" opacity="0.6"/>')
+    for v in (-lim, -threshold, 0, threshold, lim):
+        body.append(f'<text class="muted" x="{x(v):.1f}" y="{H - 24}" text-anchor="middle">{pct(v, 0, True) if v else "0"}</text>')
+    body.append(f'<line x1="{x(0):.1f}" y1="{top - 12}" x2="{x(0):.1f}" y2="{H - 50}" stroke="var(--axis)"/>')
+    body.append(f'<text class="muted" x="{x(threshold) + 4:.1f}" y="{top - 16}">{pct(threshold)}: joint pay assessment</text>')
+    for i, (label, *vals) in enumerate(rows):
+        y = top + i * band + 8
+        body.append(f'<text x="{x0 - 12}" y="{y + 4}" text-anchor="end">{escape(label)}</text>')
+        body.append(f'<line x1="{x(min(vals)):.1f}" y1="{y}" x2="{x(max(vals)):.1f}" y2="{y}" stroke="var(--axis)" stroke-width="2"/>')
+        for (name, colour, rad), v in zip(marks, vals):
+            body.append(f'<circle cx="{x(v):.1f}" cy="{y}" r="{rad}" fill="{colour}" stroke="var(--surface)" stroke-width="1.5">'
+                        f'<title>{escape(label)}, {name.lower()}: {pct(v, 1, True)}</title></circle>')
+        body.append(f'<text class="val" x="{W - 28}" y="{y + 4}" text-anchor="end">{pct(vals[-1], 1, True)}</text>')
+    return _svg(W, H, body, title)
