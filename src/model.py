@@ -112,8 +112,8 @@ def employees(r: pd.DataFrame | None = None, mk: pd.DataFrame | None = None) -> 
                 how="left", validate="many_to_one")
     e = e.merge(mk[["country", "isco08", "eur"]].rename(columns={"eur": "market"}), on=["country", "isco08"],
                 how="left", validate="many_to_one")
-    return e[["employee_id", "country", "department", "job_level", "gender", "fte", "base_salary_eur",
-              "salary_band_mid_eur", "points", "grade", "isco08", "market"]].rename(
+    return e[["employee_id", "country", "department", "job_level", "gender", "fte", "performance_rating",
+              "base_salary_eur", "salary_band_mid_eur", "points", "grade", "isco08", "market"]].rename(
         columns={"base_salary_eur": "salary", "salary_band_mid_eur": "band_mid"})
 
 
@@ -252,6 +252,85 @@ def family_premium(bands: pd.DataFrame) -> pd.DataFrame:
     return g.reset_index()
 
 
+# ---- Implementation: two pay reviews ------------------------------------------------------------
+
+def zone(compa: pd.Series) -> pd.Series:
+    return pd.Series(np.where(compa < C.ZONE_LOW, 0, np.where(compa <= C.ZONE_HIGH, 1, 2)), index=compa.index)
+
+
+def implementation(p: pd.DataFrame, idx: pd.DataFrame) -> pd.DataFrame:
+    """Every employee through the two reviews of C.REVIEWS. At review k (1, 2): the range moves with the country's
+    labour cost growth; the merit increase is budget x matrix multiplier x a country scale that makes the merit spend
+    equal the budget exactly; pay that would pass the moved maximum takes the merit as a lump sum instead; then
+    anyone below the moved minimum is lifted by CATCH_UP[k] of the remaining gap. Full-time pay; costs x FTE."""
+    x = p[["employee_id", "country", "department", "job_level", "gender", "grade", "fte", "performance_rating",
+           "salary", "min", "mid", "max"]].copy()
+    growth = x["country"].map(idx["growth"])
+    budget = x["country"].map(C.MERIT_BUDGET)
+    pay = x["salary"]
+    for k, share in enumerate(C.CATCH_UP, start=1):
+        move = (1 + growth) ** k
+        lo, mid, hi = x["min"] * move, x["mid"] * move, x["max"] * move
+        x[f"compa_{k}"] = pay / mid
+        x[f"zone_{k}"] = zone(x[f"compa_{k}"])
+        mult = pd.Series([C.MERIT_MATRIX[r][z] for r, z in zip(x["performance_rating"], x[f"zone_{k}"])],
+                         index=x.index)
+        x[f"mult_{k}"] = mult
+        weighted = (mult * pay * x["fte"]).groupby(x["country"]).sum()
+        scale = x["country"].map((pay * x["fte"]).groupby(x["country"]).sum() / weighted)
+        x[f"scale_{k}"] = scale
+        merit = pay * budget * mult * scale
+        # merit stays in base pay up to the moved maximum; beyond it, it is paid as a lump sum
+        consolidated = np.where(pay + merit <= hi, merit, np.maximum(hi - pay, 0))
+        x[f"merit_{k}"] = merit
+        x[f"lump_{k}"] = merit - consolidated
+        after_merit = pay + consolidated
+        x[f"catch_up_{k}"] = np.maximum(lo - after_merit, 0) * share
+        pay = after_merit + x[f"catch_up_{k}"]
+        x[f"pay_{k}"] = pay
+        x[f"min_{k}"], x[f"max_{k}"] = lo, hi
+    return x
+
+
+def implementation_summary(x: pd.DataFrame) -> pd.DataFrame:
+    """Per country and review: what each part costs a year (pay x FTE, then with employer on-costs), and who is
+    still outside the range."""
+    rows = []
+    for c in C.ENTITIES:
+        g = x[x["country"] == c]
+        prev = g["salary"]
+        for k, review in enumerate(C.REVIEWS, start=1):
+            f = g["fte"]
+            merit_base = ((g[f"merit_{k}"] - g[f"lump_{k}"]) * f).sum()
+            row = {"country": c, "review": review, "payroll_before": (prev * f).sum(),
+                   "merit": merit_base, "lump_sums": (g[f"lump_{k}"] * f).sum(),
+                   "catch_up": (g[f"catch_up_{k}"] * f).sum(),
+                   "below_after": int((g[f"pay_{k}"] < g[f"min_{k}"] - 1e-9).sum()),
+                   "above_after": int((g[f"pay_{k}"] > g[f"max_{k}"] + 1e-9).sum())}
+            row["total"] = row["merit"] + row["lump_sums"] + row["catch_up"]
+            row["total_loaded"] = row["total"] * (1 + C.ON_COST[c])
+            row["share_of_payroll"] = row["total"] / row["payroll_before"]
+            rows.append(row)
+            prev = g[f"pay_{k}"]
+    return pd.DataFrame(rows)
+
+
+def gaps_after_plan(x: pd.DataFrame) -> pd.DataFrame:
+    """The women's gap in each grade after the second review, on the same rules as gap_by_grade."""
+    k = len(C.REVIEWS)
+    rows = []
+    for c in C.ENTITIES:
+        for _, g in C.GRADES:
+            d = x[(x["country"] == c) & (x["grade"] == g)]
+            f, m = d[d["gender"] == "F"], d[d["gender"] == "M"]
+            ok = len(f) >= C.MIN_CELL and len(m) >= C.MIN_CELL
+            rows.append({"country": c, "grade": g,
+                         "gap_plan": 1 - f[f"pay_{k}"].mean() / m[f"pay_{k}"].mean() if ok else np.nan})
+    t = pd.DataFrame(rows)
+    t["flag_plan"] = t["gap_plan"].abs() >= C.JPA_THRESHOLD
+    return t
+
+
 # ---- Legal floors -------------------------------------------------------------------------------
 
 def statutory_floors(st: pd.DataFrame) -> pd.DataFrame:
@@ -351,4 +430,5 @@ def run(subset: pd.DataFrame | None = None) -> dict:
             "employees": e, "bands": bands, "grade_index": gi, "raw_index": raw_grade_index(bands), "structure": st, "positions": p,
             "summary": summary(p), "family": by_family(p), "gaps": gap_by_grade(p), "family_premium": family_premium(bands),
             "ads": ads(r, st, cc), "statutory": statutory_floors(st), "ccnl": cc,
-            "ccnl_people": ccnl_people(p, cc)}
+            "ccnl_people": ccnl_people(p, cc), "plan": (plan := implementation(p, idx)),
+            "plan_summary": implementation_summary(plan), "gaps_plan": gaps_after_plan(plan)}

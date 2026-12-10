@@ -102,8 +102,8 @@ class Model:
 
     def build(self, path: Path):
         wb = self.wb
-        names = ["Cover", "Summary", "Equal value", "Structure", "Job ads", "Legal floors", "Employees", "Roles",
-                 "Current bands", "Market", "Settings", "Reconciliation"]
+        names = ["Cover", "Summary", "Equal value", "Implementation", "Structure", "Job ads", "Legal floors",
+                 "Employees", "Roles", "Current bands", "Market", "Settings", "Reconciliation"]
         wb.active.title = names[0]
         for n in names[1:]:
             wb.create_sheet(n)
@@ -115,9 +115,10 @@ class Model:
         self.floors_tables(wb["Legal floors"])
         self.employees(wb["Employees"])
         self.floors_people(wb["Legal floors"])
+        self.implementation(wb["Implementation"])
+        self.equal_value(wb["Equal value"])
         self.structure_ranges(wb["Structure"])
         self.summary(wb["Summary"])
-        self.equal_value(wb["Equal value"])
         self.job_ads(wb["Job ads"])
         self.reconciliation(wb["Reconciliation"])
         self.cover(wb["Cover"], names)
@@ -250,6 +251,53 @@ class Model:
         put(ws, f"I{first}", "The range as each job market writes it: Italy quotes the RAL, Poland monthly gross with a "
                               "space between thousands. The wording names the period: change it with the period above.",
             color=MUTED, italic=True)
+
+        r += 1
+        put(ws, f"B{r}", "Implementation: two pay reviews", bold=True, size=11)
+        r += 1
+        header(ws, r, ["Country", "Merit budget, share of payroll", "Employer on-costs per euro"], start=2, height=30)
+        r += 1
+        first = r
+        for c in self.countries:
+            put(ws, f"B{r}", c, color=BLUE)
+            put(ws, f"C{r}", C.MERIT_BUDGET[c], color=BLUE, fmt=PCT1, fill=YELLOW)
+            put(ws, f"D{r}", C.ON_COST[c], color=BLUE, fmt=PCT1)
+            r += 1
+        last = r - 1
+        R["i_codes"], R["i_budget"], R["i_oncost"] = (f"Settings!$B${first}:$B${last}", f"Settings!$C${first}:$C${last}",
+                                                      f"Settings!$D${first}:$D${last}")
+        put(ws, f"I{first}", f"Merit budgets as workforce-cost-model plans January 2027 (config.py at {C.WCM_COMMIT}); "
+                              "on-costs are its loaded factor below the contribution ceilings, an upper bound.",
+            color=MUTED, italic=True)
+        r += 1
+        header(ws, r, ["Review", "Share of the gap to the minimum closed"], start=2, height=30)
+        r += 1
+        R["i_share"] = []
+        for review, share in zip(C.REVIEWS, C.CATCH_UP):
+            put(ws, f"B{r}", review, color=BLUE)
+            put(ws, f"C{r}", share, color=BLUE, fmt=PCT1, fill=YELLOW)
+            R["i_share"].append(f"Settings!$C${r}")
+            r += 1
+        put(ws, f"B{r}", "Compa-ratio below which a salary is low in the range")
+        put(ws, f"C{r}", C.ZONE_LOW, color=BLUE, fmt="0.00")
+        R["i_low"] = f"Settings!$C${r}"
+        r += 1
+        put(ws, f"B{r}", "Compa-ratio above which it is high")
+        put(ws, f"C{r}", C.ZONE_HIGH, color=BLUE, fmt="0.00")
+        R["i_high"] = f"Settings!$C${r}"
+        r += 2
+        header(ws, r, ["Performance rating", "Low in the range", "Middle", "High"], start=2, height=30)
+        r += 1
+        first = r
+        for rating in sorted(C.MERIT_MATRIX, reverse=True):
+            put(ws, f"B{r}", rating, color=BLUE)
+            for j, v in enumerate(C.MERIT_MATRIX[rating]):
+                put(ws, f"{col(3 + j)}{r}", v, color=BLUE, fmt="0.0")
+            r += 1
+        last = r - 1
+        R["i_ratings"], R["i_matrix"] = f"Settings!$B${first}:$B${last}", f"Settings!$C${first}:$E${last}"
+        put(ws, f"I{first}", "Merit multiplier: the matrix decides who gets more of the budget; a country scale makes "
+                              "the spend equal the budget exactly.", color=MUTED, italic=True)
 
     def lookup(self, table, key_range, key):
         return f"INDEX({table},MATCH({key},{key_range},0))"
@@ -610,6 +658,105 @@ class Model:
                              "longer carries.", color=MUTED, italic=True)
         ws.freeze_panes = "B5"
 
+    # ---- Implementation: two pay reviews -----------------------------------------------------------
+    def implementation(self, ws):
+        R, x, sm = self.refs, self.o["plan"], self.o["plan_summary"].set_index(["country", "review"])
+        title(ws, "Implementation: the new structure over two pay reviews",
+              "At each review the ranges move with the market; merit follows the matrix within the budget; pay past the "
+              "maximum takes it as a lump sum; anyone still below the minimum is lifted by the review's share of the gap.")
+        n = len(self.countries)
+        top = 5                                   # summary block
+        e_first, e_last = self.emp_rows
+        # scales: title, header, one row per country; costs: gap, title, header, one row per country and review;
+        # then a gap and the employee rows' header
+        d_first = top + 2 + n + 3 + n * len(C.REVIEWS) + 3
+        d_last = d_first + (e_last - e_first)
+        D = lambda letter: f"Implementation!${letter}${d_first}:${letter}${d_last}"
+        # ---- per-employee block
+        cols = ["Employee", "Country", "Gender", "Grade", "FTE", "Rating", "Salary", "Minimum", "Midpoint", "Maximum",
+                "Range growth", "Merit budget"]
+        for k in (1, 2):
+            cols += [f"R{k} move", f"R{k} compa", f"R{k} zone", f"R{k} multiplier", f"R{k} scale", f"R{k} merit",
+                     f"R{k} lump sum", f"R{k} catch-up", f"R{k} pay"]
+        cols += ["Pay x FTE", "R1 weight", "R1 pay x FTE", "R2 weight"]
+        header(ws, d_first - 1, cols, height=44)
+        widths(ws, {"A": 26, **{col(k): 11 for k in range(2, len(cols) + 1)}})
+        scale_ref = {}
+        for k in (1, 2):
+            scale_ref[k] = (f"Implementation!$A${top + 2}:$A${top + 1 + n}",
+                            f"Implementation!${'K' if k == 1 else 'L'}${top + 2}:${'K' if k == 1 else 'L'}${top + 1 + n}")
+        step = max(1, len(x) // 30)
+        for j, t in enumerate(x.itertuples(index=False)):
+            i, e = d_first + j, e_first + j
+            put(ws, f"A{i}", f"=Employees!A{e}", color=GREEN)
+            for letter, src in (("B", "B"), ("C", "E"), ("D", "I"), ("E", "F"), ("G", "G"), ("H", "N"), ("I", "O"),
+                                ("J", "P")):
+                put(ws, f"{letter}{i}", f"=Employees!{src}{e}", color=GREEN, fmt=EUR if letter in "GHIJ" else None)
+            put(ws, f"F{i}", t.performance_rating, color=BLUE)
+            put(ws, f"K{i}", "=" + self.lookup(R["lci_growth"], R["lci_c"], f"B{i}"), color=GREEN, fmt=PCT)
+            put(ws, f"L{i}", "=" + self.lookup(R["i_budget"], R["i_codes"], f"B{i}"), color=GREEN, fmt=PCT1)
+            prev = f"G{i}"
+            for k, base in ((1, 13), (2, 22)):
+                c_ = [col(base + q) for q in range(9)]   # move, compa, zone, mult, scale, merit, lump, catch, pay
+                mv, cp, zn, mu, sc, me, lu, ca, pa = c_
+                put(ws, f"{mv}{i}", f"=(1+K{i})^{k}", fmt=NUM)
+                put(ws, f"{cp}{i}", f"={prev}/(I{i}*{mv}{i})", fmt=RATIO)
+                put(ws, f"{zn}{i}", f"=IF({cp}{i}<{R['i_low']},1,IF({cp}{i}<={R['i_high']},2,3))")
+                put(ws, f"{mu}{i}", f"=INDEX({R['i_matrix']},MATCH(F{i},{R['i_ratings']},0),{zn}{i})", fmt="0.0")
+                put(ws, f"{sc}{i}", "=" + self.lookup(scale_ref[k][1], scale_ref[k][0], f"B{i}"), color=GREEN, fmt=NUM)
+                put(ws, f"{me}{i}", f"={prev}*L{i}*{mu}{i}*{sc}{i}", fmt=EUR)
+                put(ws, f"{lu}{i}", f"=IF({prev}+{me}{i}<=J{i}*{mv}{i},0,{me}{i}-MAX(J{i}*{mv}{i}-{prev},0))", fmt=EUR)
+                put(ws, f"{ca}{i}", f"=MAX(H{i}*{mv}{i}-({prev}+{me}{i}-{lu}{i}),0)*{R['i_share'][k - 1]}", fmt=EUR)
+                put(ws, f"{pa}{i}", f"={prev}+{me}{i}-{lu}{i}+{ca}{i}", fmt=EUR, bold=k == 2)
+                if j % step == 0:
+                    for letter, name in ((me, "merit"), (lu, "lump"), (ca, "catch_up"), (pa, "pay")):
+                        self.check("Implementation", f"{t.employee_id} R{k} {name.replace('_', '-')}",
+                                   getattr(t, f"{name}_{k}"), f"Implementation!{letter}{i}")
+                prev = f"{pa}{i}"
+            put(ws, f"AE{i}", f"=G{i}*E{i}", fmt=EUR)
+            put(ws, f"AF{i}", f"=P{i}*G{i}*E{i}", fmt=EUR)
+            put(ws, f"AG{i}", f"=U{i}*E{i}", fmt=EUR)
+            put(ws, f"AH{i}", f"=Y{i}*U{i}*E{i}", fmt=EUR)
+        self.refs.update({"i_pay2": D("AD"), "i_c": D("B"), "i_g": D("C"), "i_gr": D("D")})
+        # ---- scales
+        put(ws, f"A{top}", "Country scale: makes each review's merit spend equal the budget", bold=True, size=11)
+        header(ws, top + 1, ["Country", "", "", "", "", "", "", "", "", "", "Scale, review 1", "Scale, review 2"],
+               height=30)
+        for q, c in enumerate(self.countries):
+            r = top + 2 + q
+            put(ws, f"A{r}", c, color=BLUE)
+            put(ws, f"K{r}", f'=SUMIFS({D("AE")},{D("B")},A{r})/SUMIFS({D("AF")},{D("B")},A{r})', fmt=NUM)
+            put(ws, f"L{r}", f'=SUMIFS({D("AG")},{D("B")},A{r})/SUMIFS({D("AH")},{D("B")},A{r})', fmt=NUM)
+        # ---- summary by country and review
+        r = top + 3 + n
+        put(ws, f"A{r}", "What each review costs a year", bold=True, size=11)
+        r += 1
+        header(ws, r, ["Country and review", "Payroll before", "Merit in base pay", "Lump sums", "Catch-up to the minimum",
+                       "Total", "Share of payroll", "With employer on-costs", "Below the minimum after",
+                       "Above the maximum after"], height=44)
+        r += 1
+        for c in self.countries:
+            for k, review in enumerate(C.REVIEWS, start=1):
+                prev, me, lu, ca, pa = (("G", "R", "S", "T", "U") if k == 1 else ("U", "AA", "AB", "AC", "AD"))
+                mv = "M" if k == 1 else "V"
+                is_c = f'({D("B")}="{c}")'
+                put(ws, f"A{r}", f"{c} · {review}", color=BLUE)
+                put(ws, f"B{r}", f"=SUMPRODUCT({is_c}*{D(prev)}*{D('E')})", fmt=EUR)
+                put(ws, f"C{r}", f"=SUMPRODUCT({is_c}*({D(me)}-{D(lu)})*{D('E')})", fmt=EUR)
+                put(ws, f"D{r}", f"=SUMPRODUCT({is_c}*{D(lu)}*{D('E')})", fmt=EUR)
+                put(ws, f"E{r}", f"=SUMPRODUCT({is_c}*{D(ca)}*{D('E')})", fmt=EUR)
+                put(ws, f"F{r}", f"=C{r}+D{r}+E{r}", fmt=EUR, bold=True)
+                put(ws, f"G{r}", f"=F{r}/B{r}", fmt=PCT1)
+                put(ws, f"H{r}", f"=F{r}*(1+{self.lookup(R['i_oncost'], R['i_codes'], f'"{c}"')})", fmt=EUR)
+                put(ws, f"I{r}", f"=SUMPRODUCT({is_c}*({D(pa)}<{D('H')}*{D(mv)}-1E-9))", fmt=COUNT)
+                put(ws, f"J{r}", f"=SUMPRODUCT({is_c}*({D(pa)}>{D('J')}*{D(mv)}+1E-9))", fmt=COUNT)
+                y = sm.loc[(c, review)]
+                for letter, key in (("B", "payroll_before"), ("C", "merit"), ("D", "lump_sums"), ("E", "catch_up"),
+                                    ("H", "total_loaded"), ("I", "below_after"), ("J", "above_after")):
+                    self.check("Implementation", f"{c} {review} {key.replace('_', ' ')}", y[key], f"Implementation!{letter}{r}")
+                r += 1
+        ws.freeze_panes = f"B{d_first}"
+
     # ---- Legal floors ------------------------------------------------------------------------------
     def floors_tables(self, ws):
         R, o = self.refs, self.o
@@ -714,14 +861,15 @@ class Model:
     # ---- Equal value: gender pay gap by grade ------------------------------------------------------
     def equal_value(self, ws):
         R, t = self.refs, self.o["gaps"].set_index(["country", "grade"])
+        gp = self.o["gaps_plan"].set_index(["country", "grade"])
         title(ws, "Equal value: the women's pay gap in each grade, before and after the new minimum",
               "Each grade is a category of workers of equal value (Article 9). Full-time base pay. What is left after "
               "the lift splits into role mix and pay within the same role; the two add up.")
-        widths(ws, {"A": 10, "B": 8, **{col(k): 13 for k in range(3, 15)}})
+        widths(ws, {"A": 10, "B": 8, **{col(k): 13 for k in range(3, 17)}})
         header(ws, 4, ["Country", "Grade", "Women", "Men", "Women's average, today", "Men's average, today",
                        "Gap today", "Women's average, after", "Men's average, after", "Gap after the lift",
                        "Women at men's role average", "of which role mix", "of which within role",
-                       "5% or more after"], height=44)
+                       "5% or more after", "Gap after two reviews", "5% or more after two reviews"], height=44)
         r = 5
         ok = lambda: f"AND(C{r}>={R['min_cell']},D{r}>={R['min_cell']})"
         avg = lambda rng_, sex: (f'AVERAGEIFS({rng_},{R["e_c"]},$A{r},{R["e_grade"]},$B{r},{R["e_gen"]},"{sex}")')
@@ -739,6 +887,12 @@ class Model:
                 put(ws, f"L{r}", f'=IF({ok()},1-K{r}/I{r},"")', fmt=PCT1)
                 put(ws, f"M{r}", f'=IF({ok()},(K{r}-H{r})/I{r},"")', fmt=PCT1)
                 put(ws, f"N{r}", f'=IF({ok()},IF(ABS(J{r})>={R["jpa"]},"Yes","No"),"n < {C.MIN_CELL}")')
+                plan = lambda sex: f'AVERAGEIFS({R["i_pay2"]},{R["i_c"]},$A{r},{R["i_gr"]},$B{r},{R["i_g"]},"{sex}")'
+                put(ws, f"O{r}", f'=IF({ok()},1-{plan("F")}/{plan("M")},"")', fmt=PCT1, bold=True)
+                put(ws, f"P{r}", f'=IF({ok()},IF(ABS(O{r})>={R["jpa"]},"Yes","No"),"n < {C.MIN_CELL}")')
+                v = gp.loc[(c, g), "gap_plan"]
+                self.check("Equal value", f"{c} grade {g} gap after two reviews", None if v != v else v,
+                           f"'Equal value'!O{r}")
                 x = t.loc[(c, g)]
                 self.check("Equal value", f"{c} grade {g} women", x["women"], f"'Equal value'!C{r}")
                 for letter, key in (("G", "gap_before"), ("J", "gap_after"), ("L", "role_mix"), ("M", "within_role")):
@@ -746,8 +900,9 @@ class Model:
                     self.check("Equal value", f"{c} grade {g} {key.replace('_', ' ')}", None if v != v else v,
                                f"'Equal value'!{letter}{r}")
                 r += 1
-        ws.conditional_formatting.add(f"N5:N{r - 1}", CellIsRule(operator="equal", formula=['"Yes"'],
-                                                                 fill=PatternFill("solid", fgColor="F5C6C2")))
+        for letter in ("N", "P"):
+            ws.conditional_formatting.add(f"{letter}5:{letter}{r - 1}", CellIsRule(
+                operator="equal", formula=['"Yes"'], fill=PatternFill("solid", fgColor="F5C6C2")))
         put(ws, f"A{r + 1}", "Gaps above zero favour men. The lift closes little of the gap: most of what is left is role "
                              "mix, women in the roles of a grade that today's bands pay least, paid inside the range "
                              "but low in it. Progression through the range (the Implementation sheet) is what closes it.",
@@ -853,8 +1008,10 @@ class Model:
         put(ws, "B17", "Sheets", bold=True, size=11)
         purpose = {
             "Summary": "Payroll against market, positions against the new ranges, costs, by country, gender and family.",
-            "Equal value": "The women's pay gap in each grade, today and after the lift to the minimum, split into role "
-                           "mix and pay within the same role.",
+            "Equal value": "The women's pay gap in each grade, today, after the lift to the minimum and after two "
+                           "reviews, split into role mix and pay within the same role.",
+            "Implementation": "Two pay reviews: ranges that move with the market, merit by matrix within the budget, "
+                              "catch-up to the minimum, lump sums above the maximum, and what each costs.",
             "Structure": "Grade index, country level and the 28 ranges, with a chart per country.",
             "Job ads": "The range to publish for every role in every country, and the sentence for the advertisement.",
             "Legal floors": "Statutory minimum wages, and in Italy every role's range against the CCNL Terziario "

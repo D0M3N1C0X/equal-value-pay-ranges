@@ -91,6 +91,27 @@ CCNL_PAYMENTS = 14
 CCNL_TRANCHE = "minimo_2025_11"
 CCNL_TRANCHE_LATEST = "minimo_2027_02"
 
+# ---- Implementation: two pay reviews (illustrative policy; the client sets every number) ---------------------
+# Ranges move with each country's 2025 labour cost growth at every review. The merit budget is a share of payroll per
+# country, the one workforce-cost-model plans for January 2027 (its config.py at commit WCM_COMMIT); the matrix
+# decides who gets more of it: higher performance and lower position in the range, more. Then anyone still below
+# the minimum is lifted by CATCH_UP[k] of the remaining gap; pay above the maximum takes its merit as a lump sum.
+WCM_REPO = "https://github.com/D0M3N1C0X/workforce-cost-model"
+WCM_COMMIT = "31bfcd6"
+REVIEWS = ["Jan 2027", "Jan 2028"]
+MERIT_BUDGET = {"IT": 0.025, "PL": 0.050, "DE": 0.030, "ES": 0.030}
+CATCH_UP = [0.5, 1.0]                 # share of the gap to the minimum closed at each review: all of it by the second
+# Position in the range by compa-ratio against the moved midpoint: below LOW, up to HIGH, above HIGH.
+ZONE_LOW, ZONE_HIGH = 0.90, 1.10
+# Merit multiplier by performance rating (1-5, from the HRIS) and zone: low, middle, high.
+MERIT_MATRIX = {5: (1.8, 1.4, 1.0), 4: (1.4, 1.1, 0.8), 3: (1.1, 0.9, 0.6), 2: (0.5, 0.3, 0.0), 1: (0.0, 0.0, 0.0)}
+# Employer on-costs per euro of pay, below the contribution ceilings: workforce-cost-model's loaded factor
+# (Italy with TFR). Above a ceiling an increase costs less, so these are an upper bound.
+ON_COST = {"IT": 0.2381 + 0.0600 + 1 / 13.5,
+           "PL": 0.0976 + 0.0650 + 0.0167 + 0.0245 + 0.0010 + 0.0150 * 0.5,
+           "DE": 0.093 + 0.013 + 0.073 + 0.0145 + 0.018 + 0.0015 + 0.0044 + 0.0108,
+           "ES": 0.2360 + 0.0075 + 0.0550 + 0.0020 + 0.0060 + 0.0150}
+
 # ---- Gender pay gap by category of equal value (Article 9) -----------------------------------------------
 # As in pay-transparency-readiness-kit: a gap of 5% or more in a category, unexplained, triggers a joint pay
 # assessment (Article 10(1)); a category with fewer than MIN_CELL women or men is not reported, to protect people.

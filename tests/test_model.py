@@ -188,3 +188,29 @@ def test_ccnl_people_add_up(out):
     assert x["below_ccnl"].sum() <= (p["country"] == "IT").sum()
     assert (x["extra_to_ccnl"] >= 0).all()
     assert x.loc[x["role"] == "Sales L1", "extra_to_ccnl"].iloc[0] > 0
+
+
+def test_merit_spend_equals_the_budget_and_nobody_stays_below_the_minimum(out):
+    x, s = out["plan"], out["plan_summary"]
+    for c in C.ENTITIES:
+        g = x[x["country"] == c]
+        assert (g["merit_1"] * g["fte"]).sum() == pytest.approx(C.MERIT_BUDGET[c] * (g["salary"] * g["fte"]).sum())
+        assert (g["merit_2"] * g["fte"]).sum() == pytest.approx(C.MERIT_BUDGET[c] * (g["pay_1"] * g["fte"]).sum())
+    last = s[s["review"] == C.REVIEWS[-1]]
+    assert (last["below_after"] == 0).all()                 # the second review closes the whole gap
+    assert np.allclose(s["total"], s["merit"] + s["lump_sums"] + s["catch_up"])
+
+
+def test_pay_never_goes_down_and_lump_sums_only_above_the_maximum(out):
+    x = out["plan"]
+    assert (x["pay_1"] >= x["salary"] - 1e-9).all() and (x["pay_2"] >= x["pay_1"] - 1e-9).all()
+    for k in (1, 2):
+        prev = x["salary"] if k == 1 else x["pay_1"]
+        lump = x[f"lump_{k}"] > 1e-9
+        assert (prev[lump] + x.loc[lump, f"merit_{k}"] > x.loc[lump, f"max_{k}"]).all()
+        assert (x[f"pay_{k}"] <= np.maximum(x[f"max_{k}"], prev) + 1e-6).all()
+
+
+def test_the_plan_closes_more_category_gaps_than_the_lift(out):
+    g = out["gaps"].merge(out["gaps_plan"], on=["country", "grade"])
+    assert g["flag_plan"].sum() < g["flag_after"].sum() <= g["flag_before"].sum()
