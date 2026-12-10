@@ -207,6 +207,13 @@ def summary(p: pd.DataFrame) -> pd.DataFrame:
     return s
 
 
+def _mean(s: pd.Series) -> float:
+    """An exact, order-free mean (math.fsum): pandas' own sums vary in the last binary digit between CPUs, and a gap
+    near a rounding boundary of the stored workbook values would then make the build differ from one machine to
+    another."""
+    return math.fsum(s) / len(s)
+
+
 def gap_by_grade(p: pd.DataFrame) -> pd.DataFrame:
     """The women's pay gap in each category of equal value (grade) and country, before and after everyone is brought
     to the new minimum, and what is left split in two:
@@ -229,10 +236,10 @@ def gap_by_grade(p: pd.DataFrame) -> pd.DataFrame:
             row = {"country": c, "grade": g, "women": len(f), "men": len(m),
                    "gap_before": np.nan, "gap_after": np.nan, "role_mix": np.nan, "within_role": np.nan}
             if len(f) >= C.MIN_CELL and len(m) >= C.MIN_CELL:
-                row["gap_before"] = 1 - f["salary"].mean() / m["salary"].mean()
-                row["gap_after"] = 1 - f["after"].mean() / m["after"].mean()
-                row["role_mix"] = 1 - f["men_role"].mean() / m["after"].mean()
-                row["within_role"] = (f["men_role"].mean() - f["after"].mean()) / m["after"].mean()
+                row["gap_before"] = 1 - _mean(f["salary"]) / _mean(m["salary"])
+                row["gap_after"] = 1 - _mean(f["after"]) / _mean(m["after"])
+                row["role_mix"] = 1 - _mean(f["men_role"]) / _mean(m["after"])
+                row["within_role"] = (_mean(f["men_role"]) - _mean(f["after"])) / _mean(m["after"])
             rows.append(row)
     t = pd.DataFrame(rows)
     t["flag_before"] = t["gap_before"].abs() >= C.JPA_THRESHOLD
@@ -325,7 +332,7 @@ def gaps_after_plan(x: pd.DataFrame) -> pd.DataFrame:
             f, m = d[d["gender"] == "F"], d[d["gender"] == "M"]
             ok = len(f) >= C.MIN_CELL and len(m) >= C.MIN_CELL
             rows.append({"country": c, "grade": g,
-                         "gap_plan": 1 - f[f"pay_{k}"].mean() / m[f"pay_{k}"].mean() if ok else np.nan})
+                         "gap_plan": 1 - _mean(f[f"pay_{k}"]) / _mean(m[f"pay_{k}"]) if ok else np.nan})
     t = pd.DataFrame(rows)
     t["flag_plan"] = t["gap_plan"].abs() >= C.JPA_THRESHOLD
     return t
