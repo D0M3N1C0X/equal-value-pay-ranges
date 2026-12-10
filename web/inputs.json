@@ -62,6 +62,32 @@
   "DE": "year",
   "ES": "year"
  },
+ "ad_local": {
+  "IT": {
+   "lang": "it",
+   "prefix": "RAL ",
+   "sep": ".",
+   "suffix": " € lordi annui, tempo pieno"
+  },
+  "PL": {
+   "lang": "pl",
+   "prefix": "",
+   "sep": " ",
+   "suffix": " zł brutto miesięcznie, pełny etat"
+  },
+  "DE": {
+   "lang": "de",
+   "prefix": "",
+   "sep": ".",
+   "suffix": " € brutto pro Jahr, Vollzeit"
+  },
+  "ES": {
+   "lang": "es",
+   "prefix": "",
+   "sep": ".",
+   "suffix": " € brutos anuales, jornada completa"
+  }
+ },
  "currency": {
   "IT": "EUR",
   "PL": "PLN",

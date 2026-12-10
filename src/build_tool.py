@@ -30,6 +30,7 @@ def cfg(out: dict) -> dict:
         "grades": [[floor, g] for floor, g in C.GRADES], "factors": C.FACTORS, "weights": C.FACTOR_WEIGHTS,
         "spread": C.SPREAD, "min_progression": C.MIN_PROGRESSION,
         "ad_step": C.AD_STEP, "ad_monthly_step": C.AD_MONTHLY_STEP, "ad_period": C.AD_PERIOD,
+        "ad_local": {c: {k: v for k, v in r.items() if k != "why"} for c, r in C.AD_LOCAL.items()},
         "currency": C.CURRENCY, "entities": C.ENTITIES, "market": market(out),
         "market_note": f"Eurostat SES {C.MARKET_YEAR}, aged to {C.SNAPSHOT.isoformat()}, large employers",
     }

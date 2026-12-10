@@ -73,3 +73,20 @@ SPREAD = {"A": 0.30, "B": 0.30, "C": 0.30, "D": 0.40, "E": 0.40, "F": 0.50, "G":
 AD_STEP = {"EUR": 500, "PLN": 1000}   # annual ranges rounded outwards to this step
 AD_MONTHLY_STEP = 100                 # Poland advertises monthly gross pay, rounded outwards
 AD_PERIOD = {"IT": "year", "PL": "month", "DE": "year", "ES": "year"}
+# The same range as the country's job market writes it, in its language: prefix, thousands separator, suffix.
+# Italy quotes the RAL (gross annual pay), Poland monthly gross in zloty with a space between thousands, Germany and
+# Spain annual gross with a point. The wording follows the period above: change the two together.
+AD_LOCAL = {
+    "IT": {"lang": "it", "prefix": "RAL ", "sep": ".", "suffix": " € lordi annui, tempo pieno",
+           "why": "La fascia dipende dal grado del ruolo nella nostra valutazione delle posizioni, neutra rispetto "
+                  "al genere; il punto di partenza dipende dall'esperienza pertinente."},
+    "PL": {"lang": "pl", "prefix": "", "sep": " ", "suffix": " zł brutto miesięcznie, pełny etat",
+           "why": "Widełki wynikają z kategorii stanowiska w naszym neutralnym płciowo wartościowaniu stanowisk; "
+                  "wynagrodzenie początkowe zależy od odpowiedniego doświadczenia."},
+    "DE": {"lang": "de", "prefix": "", "sep": ".", "suffix": " € brutto pro Jahr, Vollzeit",
+           "why": "Die Spanne ergibt sich aus der Stufe der Stelle in unserer geschlechtsneutralen Stellenbewertung; "
+                  "der Einstieg richtet sich nach der einschlägigen Berufserfahrung."},
+    "ES": {"lang": "es", "prefix": "", "sep": ".", "suffix": " € brutos anuales, jornada completa",
+           "why": "La banda depende del grado del puesto en nuestra valoración de puestos, neutra en cuanto al "
+                  "género; el punto de partida depende de la experiencia relevante."},
+}

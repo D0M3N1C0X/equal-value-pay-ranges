@@ -99,6 +99,15 @@ def round_out(lo: float, hi: float, step: float) -> list[float]:
     return [math.floor(lo / step) * step, math.ceil(hi / step) * step]
 
 
+def local_text(country: str, lo: float, hi: float) -> str | None:
+    """The advertised range as the country's job market writes it (config.AD_LOCAL); None for other countries."""
+    rule = C.AD_LOCAL.get(country)
+    if rule is None:
+        return None
+    n = lambda x: f"{x:,.0f}".replace(",", rule["sep"])
+    return f"{rule['prefix']}{n(lo)} – {n(hi)}{rule['suffix']}"
+
+
 def adverts(workers: list[dict], st: dict) -> list[dict]:
     rows = []
     for c, grades in st.items():
@@ -106,9 +115,12 @@ def adverts(workers: list[dict], st: dict) -> list[dict]:
         roles = sorted({(w["role"], w["grade"]) for w in workers if w["country"] == c})
         for role, g in roles:
             r = grades[g]
-            rows.append({"country": c, "role": role, "grade": g, "currency": cur, "period": C.AD_PERIOD.get(c, "year"),
-                         "annual": round_out(r["min"], r["max"], C.AD_STEP.get(cur, C.AD_STEP["EUR"])),
-                         "monthly": round_out(r["min"] / 12, r["max"] / 12, C.AD_MONTHLY_STEP)})
+            period = C.AD_PERIOD.get(c, "year")
+            annual = round_out(r["min"], r["max"], C.AD_STEP.get(cur, C.AD_STEP["EUR"]))
+            monthly = round_out(r["min"] / 12, r["max"] / 12, C.AD_MONTHLY_STEP)
+            rows.append({"country": c, "role": role, "grade": g, "currency": cur, "period": period,
+                         "annual": annual, "monthly": monthly,
+                         "local": local_text(c, *(monthly if period == "month" else annual))})
     return rows
 
 

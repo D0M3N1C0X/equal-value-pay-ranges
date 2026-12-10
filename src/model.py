@@ -17,6 +17,7 @@ import pandas as pd
 
 import config as C
 import eurostat
+from own_ranges import local_text
 
 
 def verify_sources() -> None:
@@ -237,7 +238,8 @@ def ads(r: pd.DataFrame, st: pd.DataFrame) -> pd.DataFrame:
             rows.append({"role": role.role, "department": role.department, "job_level": role.job_level,
                          "grade": role.grade, "country": c, "currency": cur, "period": C.AD_PERIOD[c],
                          "annual_min": a_lo, "annual_max": a_hi, "monthly_min": m_lo, "monthly_max": m_hi,
-                         "text": f"{cur} {lo:,.0f} – {hi:,.0f} gross per {C.AD_PERIOD[c]}, full time"})
+                         "text": f"{cur} {lo:,.0f} – {hi:,.0f} gross per {C.AD_PERIOD[c]}, full time",
+                         "text_local": local_text(c, lo, hi)})
     return pd.DataFrame(rows)
 
 

@@ -4,6 +4,7 @@ import pytest
 
 import config as C
 import model
+import own_ranges
 
 APPROX = dict(rel=1e-12, abs=1e-6)
 
@@ -104,6 +105,20 @@ def test_advertised_ranges_contain_the_real_ones(out):
         assert t.monthly_min * 12 <= x["min_local"] and t.monthly_max * 12 >= x["max_local"]
         assert t.annual_min % C.AD_STEP[t.currency] == 0 and t.monthly_min % C.AD_MONTHLY_STEP == 0
     assert len(a) == 36 * len(C.ENTITIES)
+
+
+def test_advert_text_in_the_local_language_states_the_same_range(out):
+    a = out["ads"].set_index(["role", "country"])
+    assert a.loc[("Customer Service L1", "IT"), "text_local"] == "RAL 27.500 – 36.000 € lordi annui, tempo pieno"
+    assert a.loc[("Customer Service L1", "PL"), "text_local"] == "6 400 – 8 500 zł brutto miesięcznie, pełny etat"
+    assert a.loc[("Customer Service L1", "DE"), "text_local"] == "41.500 – 54.500 € brutto pro Jahr, Vollzeit"
+    assert a.loc[("Customer Service L1", "ES"), "text_local"] == "24.500 – 32.500 € brutos anuales, jornada completa"
+    for (_, c), t in a.iterrows():
+        lo, hi = (t.monthly_min, t.monthly_max) if t.period == "month" else (t.annual_min, t.annual_max)
+        digits = [int(x.replace(C.AD_LOCAL[c]["sep"], "")) for x in t.text_local.removeprefix(
+            C.AD_LOCAL[c]["prefix"]).removesuffix(C.AD_LOCAL[c]["suffix"]).split(" – ")]
+        assert digits == [lo, hi]
+    assert own_ranges.local_text("FR", 1, 2) is None
 
 
 def test_current_bands_carry_family_premiums_the_new_structure_removes(out):

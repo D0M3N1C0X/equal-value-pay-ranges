@@ -44,7 +44,7 @@ const UI = {
     fOwn: "own pay", fMarket: "market",
     annunci: "The range to publish, role by role",
     annunciSub: "Article 5: the starting pay or its range goes to applicants before the interview, typically in the advert. Ranges are full-time base pay, rounded outwards so the published range always contains the real one.",
-    hRuolo: "Role", hPubblica: "To publish", hFrase: "", copia: "Copy the advert sentence", copiato: "Copied: {r}", copiaNo: "Select the text to copy it",
+    hRuolo: "Role", hPubblica: "To publish", hLocale: "As the local market writes it", hFrase: "", copia: "Copy the advert sentence", copiato: "Copied: {r}", copiaNo: "Select the text to copy it",
     frase: "Pay: {cur} {lo}–{hi} gross per {per} for a full-time role. The range is set by the role's grade in our gender-neutral job evaluation; the starting point depends on relevant experience.",
     year: "year", month: "month",
     scarica: "Download in Excel",
@@ -93,7 +93,7 @@ const UI = {
     fOwn: "paghe proprie", fMarket: "mercato",
     annunci: "La fascia da pubblicare, ruolo per ruolo",
     annunciSub: "Articolo 5: la retribuzione iniziale o la sua fascia va comunicata ai candidati prima del colloquio, di norma nell'annuncio. Le fasce sono retribuzione base a tempo pieno, arrotondate verso l'esterno perché la fascia pubblicata contenga sempre quella reale.",
-    hRuolo: "Ruolo", hPubblica: "Da pubblicare", hFrase: "", copia: "Copia la frase per l'annuncio", copiato: "Copiata: {r}", copiaNo: "Seleziona il testo per copiarlo",
+    hRuolo: "Ruolo", hPubblica: "Da pubblicare", hLocale: "Come lo scrive il mercato locale", hFrase: "", copia: "Copia la frase per l'annuncio", copiato: "Copiata: {r}", copiaNo: "Seleziona il testo per copiarlo",
     frase: "Retribuzione: {lo}–{hi} {cur} lordi {per} per un ruolo a tempo pieno. La fascia dipende dal grado del ruolo nella nostra valutazione delle posizioni neutra rispetto al genere; il punto di partenza dipende dall'esperienza pertinente.",
     year: "annui", month: "mensili",
     scarica: "Scarica in Excel",
@@ -251,10 +251,11 @@ function mostra() {
       <td class="l">${esc(t(r.source === "market" ? "fMarket" : "fOwn"))}</td></tr>`).join("");
 
   const ads = risultato.adverts.filter((a) => a.country === entita);
-  $("tab-annunci").innerHTML = `<tr><th class="l">${esc(t("hRuolo"))}</th><th class="l">${esc(t("hGrado"))}</th><th>${esc(t("hPubblica"))}</th><th class="l"><span class="s-visually-hidden">${esc(t("copia"))}</span></th></tr>` +
+  $("tab-annunci").innerHTML = `<tr><th class="l">${esc(t("hRuolo"))}</th><th class="l">${esc(t("hGrado"))}</th><th>${esc(t("hPubblica"))}</th><th class="l">${esc(t("hLocale"))}</th><th class="l"><span class="s-visually-hidden">${esc(t("copia"))}</span></th></tr>` +
     ads.map((a, i) => {
       const [lo, hi] = a.period === "month" ? a.monthly : a.annual;
       return `<tr><td class="l">${esc(a.role)}</td><td class="l">${esc(a.grade)}</td><td>${esc(`${a.currency} ${intero(lo)}–${intero(hi)}`)} <span class="note">/ ${esc(t(a.period))}</span></td>
+        <td class="l">${a.local ? `<span lang="${esc(CFG.ad_local[a.country].lang)}">${esc(a.local)}</span>` : `<span class="note">–</span>`}</td>
         <td class="l copia"><button type="button" class="s-btn is-small" data-i="${i}" aria-label="${esc(`${t("copia")}: ${a.role}`)}">${esc(t("copia"))}</button></td></tr>`;
     }).join("");
   $("tab-annunci").querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
@@ -269,8 +270,8 @@ $("scarica").addEventListener("click", () => {
   const st = risultato.structure, sheets = [
     { name: t("x_gradi"), widths: [10, 8, 12, 14, 14, 14, 12, 10], rows: [[t("xPaese"), t("hGrado"), t("hLavoratori"), t("hMin"), t("hMid"), t("hMax"), t("hFonte"), t("xValuta")],
       ...Object.entries(st).flatMap(([c, gs]) => Object.entries(gs).map(([g, r]) => [c, g, r.n, Math.round(r.min), Math.round(r.mid), Math.round(r.max), t(r.source === "market" ? "fMarket" : "fOwn"), valuta(c)]))] },
-    { name: t("x_annunci"), widths: [10, 30, 8, 10, 10, 12, 12, 90], rows: [[t("xPaese"), t("hRuolo"), t("hGrado"), t("xValuta"), t("xPeriodo"), t("hMin"), t("hMax"), t("hPubblica")],
-      ...risultato.adverts.map((a) => { const [lo, hi] = a.period === "month" ? a.monthly : a.annual; return [a.country, a.role, a.grade, a.currency, t(a.period), lo, hi, frase(a)]; })] },
+    { name: t("x_annunci"), widths: [10, 30, 8, 10, 10, 12, 12, 90, 48], rows: [[t("xPaese"), t("hRuolo"), t("hGrado"), t("xValuta"), t("xPeriodo"), t("hMin"), t("hMax"), t("hPubblica"), t("hLocale")],
+      ...risultato.adverts.map((a) => { const [lo, hi] = a.period === "month" ? a.monthly : a.annual; return [a.country, a.role, a.grade, a.currency, t(a.period), lo, hi, frase(a), a.local ?? ""]; })] },
     { name: t("x_sintesi"), widths: [10, 10, 10, 10, 12, 18, 18, 14, 18, 14, 16], rows: [[t("xPaese"), t("hLavoratori"), t("xDonne"), t("xUomini"), t("kSotto"), t("xSottoD"), t("xSottoU"), t("xAlMin"), t("xCostoD"), t("kSopra"), t("xSopraMax")],
       ...Object.entries(risultato.summary).map(([c, s]) => [c, s.workers, s.women, s.men, s.below, s.below_women, s.below_men, Math.round(s.to_min), Math.round(s.to_min_women), s.above, Math.round(s.above_max)])] },
     { name: t("x_lavoratori"), widths: [14, 10, 30, 8, 10, 12, 14, 14], rows: [[t("f_worker_id"), t("xPaese"), t("hRuolo"), t("hGrado"), t("xStato"), t("xCompa"), t("xAlMin"), t("xSopraMax")],

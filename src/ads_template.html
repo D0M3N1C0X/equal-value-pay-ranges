@@ -77,6 +77,7 @@ footer{margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); colo
 @media (prefers-color-scheme:dark){.ptp-h{color:#98989d}.ptp li a[aria-current]{border-color:#4da3ff;background:rgba(77,163,255,.14)}.ptp li a[aria-current] b{background:#4da3ff;border-color:#4da3ff;color:#00152b}}
 @media print{.ptp{display:none}}
 .own{margin-top:1rem; color:var(--ink-soft)}
+.local-h{margin:1.1rem 0 .3rem; font-size:.78rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-soft)}
 </style>
 </head>
 <body>
@@ -102,7 +103,10 @@ footer{margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); colo
     <div class="range" id="range"></div>
     <div class="also" id="also"></div>
     <div class="sentence" id="sentence"></div>
-    <button type="button" id="copy">Copy the sentence</button><span class="copied" id="copied"></span>
+    <button type="button" id="copy" data-for="sentence">Copy the sentence</button>
+    <p class="local-h" id="local-h">As the local job market writes it</p>
+    <div class="sentence" id="local"></div>
+    <button type="button" id="copy-local" data-for="local">Copy in the local language</button><span class="copied" id="copied" role="status"></span>
   </section>
 
   <h2>Every grade in this entity</h2>
@@ -154,6 +158,8 @@ function render() {
     : `${country.currency} ${fmt(r.monthly_min)} – ${fmt(r.monthly_max)} a month over twelve payments`;
   $("sentence").textContent = `Pay: ${country.currency} ${fmt(lo)}–${fmt(hi)} gross per ${country.period} for a full-time role. ` +
     `The range is set by the role's grade in our gender-neutral job evaluation; the starting point depends on relevant experience.`;
+  $("local").lang = country.lang;
+  $("local").textContent = `${r.local}. ${country.why}`;
   $("copied").textContent = "";
   // position encoding, not length: the axis starts just below grade A's minimum
   const grades = DATA.grades[c], top = Math.max(...grades.map((g) => g.max)), base = grades[0].min * 0.9;
@@ -170,8 +176,8 @@ fill($("country"), DATA.countries.map((x) => [x.code, x.name]), saved.c);
 fill($("family"), DATA.families.map((x) => [x, x]), saved.f);
 fill($("level"), DATA.levels.map((x) => [x, x]), saved.l);
 ["country", "family", "level"].forEach((id) => $(id).addEventListener("change", render));
-$("copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($("sentence").textContent); $("copied").textContent = "Copied"; }
+for (const id of ["copy", "copy-local"]) $(id).addEventListener("click", async (ev) => {
+  try { await navigator.clipboard.writeText($(ev.currentTarget.dataset.for).textContent); $("copied").textContent = "Copied"; }
   catch (e) { $("copied").textContent = "Select the text to copy it"; }
 });
 render();

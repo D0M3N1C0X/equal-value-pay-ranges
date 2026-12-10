@@ -18,10 +18,10 @@ def site_data(o: dict) -> dict:
     for t in a.itertuples(index=False):
         ranges.setdefault(t.role, {})[t.country] = {
             "annual_min": int(t.annual_min), "annual_max": int(t.annual_max),
-            "monthly_min": int(t.monthly_min), "monthly_max": int(t.monthly_max)}
+            "monthly_min": int(t.monthly_min), "monthly_max": int(t.monthly_max), "local": t.text_local}
     return {
-        "countries": [{"code": c, "name": C.ENTITIES[c], "currency": C.CURRENCY[c], "period": C.AD_PERIOD[c]}
-                      for c in C.ENTITIES],
+        "countries": [{"code": c, "name": C.ENTITIES[c], "currency": C.CURRENCY[c], "period": C.AD_PERIOD[c],
+                       "lang": C.AD_LOCAL[c]["lang"], "why": C.AD_LOCAL[c]["why"]} for c in C.ENTITIES],
         "families": C.DEPARTMENTS, "levels": C.LEVELS,
         "roles": [{"role": t.role, "family": t.department, "level": t.job_level, "grade": t.grade,
                    "points": int(t.points)} for t in r.itertuples(index=False)],
@@ -51,7 +51,7 @@ def write_tableau(o: dict) -> None:
     mk = o["market"]
     mk[["country", "isco08", "ern", "bns", "base", "aging", "premium", "local", "eur"]].round(4).to_csv(
         C.TABLEAU / "market.csv", index=False)
-    o["ads"].drop(columns="text").to_csv(C.TABLEAU / "job_ads.csv", index=False)
+    o["ads"].drop(columns=["text", "text_local"]).to_csv(C.TABLEAU / "job_ads.csv", index=False)
 
 
 def main() -> None:

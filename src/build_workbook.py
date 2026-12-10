@@ -214,6 +214,28 @@ class Model:
                               "occupations. Poland advertises monthly gross pay, the others annual.", color=MUTED,
             italic=True)
 
+        r += 1
+        put(ws, f"B{r}", "Job advertisements in the local language", bold=True, size=11)
+        r += 1
+        header(ws, r, ["Country", "Language", "Before the range", "Thousands separator", "After the range"], start=2,
+               height=30)
+        r += 1
+        first = r
+        for c in self.countries:
+            rule = C.AD_LOCAL[c]
+            put(ws, f"B{r}", c, color=BLUE)
+            put(ws, f"C{r}", rule["lang"], color=BLUE)
+            put(ws, f"D{r}", rule["prefix"], color=BLUE)
+            put(ws, f"E{r}", rule["sep"], color=BLUE)
+            put(ws, f"F{r}", rule["suffix"], color=BLUE)
+            r += 1
+        last = r - 1
+        for key, letter in (("l_codes", "B"), ("l_pre", "D"), ("l_sep", "E"), ("l_suf", "F")):
+            R[key] = f"Settings!${letter}${first}:${letter}${last}"
+        put(ws, f"I{first}", "The range as each job market writes it: Italy quotes the RAL, Poland monthly gross with a "
+                              "space between thousands. The wording names the period: change it with the period above.",
+            color=MUTED, italic=True)
+
     def lookup(self, table, key_range, key):
         return f"INDEX({table},MATCH({key},{key_range},0))"
 
@@ -568,9 +590,11 @@ class Model:
         title(ws, "Job advertisements: the pay range to publish (Article 5)",
               "The grade's range in local currency, rounded outwards; Poland advertises monthly gross pay, the others "
               "annual. Full-time equivalents.")
-        widths(ws, {"A": 26, "B": 22, "C": 7, "D": 8, "E": 9, "F": 8, **{col(k): 12 for k in range(7, 13)}, "M": 52})
+        widths(ws, {"A": 26, "B": 22, "C": 7, "D": 8, "E": 9, "F": 8, **{col(k): 12 for k in range(7, 13)}, "M": 46,
+                    "N": 50})
         header(ws, 4, ["Key", "Role", "Grade", "Country", "Currency", "Per", "Minimum, local", "Maximum, local",
-                       "Annual from", "Annual to", "Monthly from", "Monthly to", "Text for the advertisement"], height=30)
+                       "Annual from", "Annual to", "Monthly from", "Monthly to", "Text for the advertisement",
+                       "As the local job market writes it"], height=30)
         r = 5
         for t in a.itertuples(index=False):
             put(ws, f"A{r}", f'=D{r}&"|"&C{r}')
@@ -589,12 +613,17 @@ class Model:
             put(ws, f"L{r}", f"=ROUNDUP(H{r}/12/{R['month_step']},0)*{R['month_step']}", fmt=LOCAL)
             put(ws, f"M{r}", (f'=E{r}&" "&TEXT(IF(F{r}="month",K{r},I{r}),"#,##0")&" – "'
                               f'&TEXT(IF(F{r}="month",L{r},J{r}),"#,##0")&" gross per "&F{r}&", full time"'))
+            lk = lambda key: self.lookup(R[key], R["l_codes"], f"D{r}")
+            num = lambda ref: f'SUBSTITUTE(TEXT({ref},"#,##0"),",",{lk("l_sep")})'
+            lo, hi = f'IF(F{r}="month",K{r},I{r})', f'IF(F{r}="month",L{r},J{r})'
+            put(ws, f"N{r}", f'={lk("l_pre")}&{num(lo)}&" – "&{num(hi)}&{lk("l_suf")}')
+            self.check("Job ads", f"{t.role} {t.country} text, local", t.text_local, f"'Job ads'!N{r}")
             for letter, key in (("I", "annual_min"), ("J", "annual_max"), ("K", "monthly_min"), ("L", "monthly_max")):
                 self.check("Job ads", f"{t.role} {t.country} {key.replace('_', ' ')}", getattr(t, key), f"'Job ads'!{letter}{r}")
             self.check("Job ads", f"{t.role} {t.country} text", t.text, f"'Job ads'!M{r}")
             r += 1
         ws.freeze_panes = "C5"
-        ws.auto_filter.ref = f"A4:M{r - 1}"
+        ws.auto_filter.ref = f"A4:N{r - 1}"
 
     # ---- Reconciliation and cover ------------------------------------------------------------------
     def reconciliation(self, ws):
