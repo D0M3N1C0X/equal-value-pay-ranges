@@ -69,6 +69,13 @@ MIN_PROGRESSION = 0.08
 # Range spread (maximum / minimum - 1) by grade: narrower at entry grades, wider at the top.
 SPREAD = {"A": 0.30, "B": 0.30, "C": 0.30, "D": 0.40, "E": 0.40, "F": 0.50, "G": 0.60}
 
+# ---- Gender pay gap by category of equal value (Article 9) -----------------------------------------------
+# As in pay-transparency-readiness-kit: a gap of 5% or more in a category, unexplained, triggers a joint pay
+# assessment (Article 10(1)); a category with fewer than MIN_CELL women or men is not reported, to protect people.
+# Here on full-time base pay, the part of pay the ranges govern; the kit measures total hourly pay.
+JPA_THRESHOLD = 0.05
+MIN_CELL = 5
+
 # ---- Job advertisements (Article 5) ------------------------------------------------------------------
 AD_STEP = {"EUR": 500, "PLN": 1000}   # annual ranges rounded outwards to this step
 AD_MONTHLY_STEP = 100                 # Poland advertises monthly gross pay, rounded outwards

@@ -206,6 +206,39 @@ def summary(p: pd.DataFrame) -> pd.DataFrame:
     return s
 
 
+def gap_by_grade(p: pd.DataFrame) -> pd.DataFrame:
+    """The women's pay gap in each category of equal value (grade) and country, before and after everyone is brought
+    to the new minimum, and what is left split in two:
+
+    - role mix: women and men hold different roles inside the grade (each woman priced at the men's average in her
+      own role and country, where men hold it);
+    - within role: women paid less than men in the same role.
+
+    The two add up to the gap after the lift. Full-time base pay; cells with fewer than MIN_CELL women or men are
+    not reported (gaps left blank)."""
+    p = p.assign(after=np.maximum(p["salary"], p["min"]))
+    men_role = p[p["gender"] == "M"].groupby(["country", "department", "job_level"])["after"].mean().rename("men_role")
+    p = p.join(men_role, on=["country", "department", "job_level"])
+    p["men_role"] = p["men_role"].fillna(p["after"])
+    rows = []
+    for c in C.ENTITIES:
+        for _, g in C.GRADES:
+            d = p[(p["country"] == c) & (p["grade"] == g)]
+            f, m = d[d["gender"] == "F"], d[d["gender"] == "M"]
+            row = {"country": c, "grade": g, "women": len(f), "men": len(m),
+                   "gap_before": np.nan, "gap_after": np.nan, "role_mix": np.nan, "within_role": np.nan}
+            if len(f) >= C.MIN_CELL and len(m) >= C.MIN_CELL:
+                row["gap_before"] = 1 - f["salary"].mean() / m["salary"].mean()
+                row["gap_after"] = 1 - f["after"].mean() / m["after"].mean()
+                row["role_mix"] = 1 - f["men_role"].mean() / m["after"].mean()
+                row["within_role"] = (f["men_role"].mean() - f["after"].mean()) / m["after"].mean()
+            rows.append(row)
+    t = pd.DataFrame(rows)
+    t["flag_before"] = t["gap_before"].abs() >= C.JPA_THRESHOLD
+    t["flag_after"] = t["gap_after"].abs() >= C.JPA_THRESHOLD
+    return t
+
+
 def by_family(p: pd.DataFrame) -> pd.DataFrame:
     f = p.groupby(["country", "department"])["compa_new"].mean().unstack("country")
     return f.reindex(index=C.DEPARTMENTS, columns=list(C.ENTITIES))
@@ -263,5 +296,5 @@ def run(subset: pd.DataFrame | None = None) -> dict:
     p = positions(e, st, idx)
     return {"roles": r, "market": mk, "lci": idx, "premium_table": premium_table(), "premium": premium(),
             "employees": e, "bands": bands, "grade_index": gi, "raw_index": raw_grade_index(bands), "structure": st, "positions": p,
-            "summary": summary(p), "family": by_family(p), "family_premium": family_premium(bands),
+            "summary": summary(p), "family": by_family(p), "gaps": gap_by_grade(p), "family_premium": family_premium(bands),
             "ads": ads(r, st)}

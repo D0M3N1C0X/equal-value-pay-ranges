@@ -132,3 +132,23 @@ def test_model_runs_on_a_sample():
     o = model.run(model.sample(1, seed=3))
     assert len(o["positions"]) == len(o["employees"])
     assert o["structure"]["mid"].gt(0).all()
+
+
+def test_gap_by_grade_splits_into_role_mix_and_within_role(out):
+    t = out["gaps"]
+    assert len(t) == len(C.ENTITIES) * len(C.GRADES)
+    shown = t["gap_after"].notna()
+    assert (shown == ((t["women"] >= C.MIN_CELL) & (t["men"] >= C.MIN_CELL))).all()
+    assert np.allclose(t.loc[shown, "role_mix"] + t.loc[shown, "within_role"], t.loc[shown, "gap_after"])
+    assert (t["flag_after"] == (t["gap_after"].abs() >= C.JPA_THRESHOLD)).all()
+
+
+def test_gap_by_grade_matches_a_direct_count(out):
+    p = out["positions"]
+    d = p[(p["country"] == "IT") & (p["grade"] == "B")]
+    after = np.maximum(d["salary"], d["min"])
+    f, m = d["gender"] == "F", d["gender"] == "M"
+    row = out["gaps"].set_index(["country", "grade"]).loc[("IT", "B")]
+    assert row["gap_before"] == pytest.approx(1 - d.loc[f, "salary"].mean() / d.loc[m, "salary"].mean(), **APPROX)
+    assert row["gap_after"] == pytest.approx(1 - after[f].mean() / after[m].mean(), **APPROX)
+    assert row["gap_after"] < row["gap_before"]          # lifting to the minimum helps women in this grade

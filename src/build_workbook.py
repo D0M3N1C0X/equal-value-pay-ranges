@@ -101,8 +101,8 @@ class Model:
 
     def build(self, path: Path):
         wb = self.wb
-        names = ["Cover", "Summary", "Structure", "Job ads", "Employees", "Roles", "Current bands", "Market",
-                 "Settings", "Reconciliation"]
+        names = ["Cover", "Summary", "Equal value", "Structure", "Job ads", "Employees", "Roles", "Current bands",
+                 "Market", "Settings", "Reconciliation"]
         wb.active.title = names[0]
         for n in names[1:]:
             wb.create_sheet(n)
@@ -114,6 +114,7 @@ class Model:
         self.employees(wb["Employees"])
         self.structure_ranges(wb["Structure"])
         self.summary(wb["Summary"])
+        self.equal_value(wb["Equal value"])
         self.job_ads(wb["Job ads"])
         self.reconciliation(wb["Reconciliation"])
         self.cover(wb["Cover"], names)
@@ -183,6 +184,17 @@ class Model:
         put(ws, f"I{r}", "Half a year at each country's 2024-2025 labour cost growth. Illustrative.", color=MUTED,
             italic=True)
         R["update"] = f"Settings!$C${r}"
+        r += 1
+        put(ws, f"B{r}", "Gap that triggers a joint pay assessment")
+        put(ws, f"C{r}", C.JPA_THRESHOLD, color=BLUE, fmt=PCT1)
+        put(ws, f"I{r}", "Article 10(1): a gap of 5% or more in a category of workers, not justified on objective, "
+                         "gender-neutral criteria.", color=MUTED, italic=True)
+        R["jpa"] = f"Settings!$C${r}"
+        r += 1
+        put(ws, f"B{r}", "Fewest women or men to report a category")
+        put(ws, f"C{r}", C.MIN_CELL, color=BLUE, fmt=COUNT)
+        put(ws, f"I{r}", "Smaller categories are not reported, so no one's pay can be inferred.", color=MUTED, italic=True)
+        R["min_cell"] = f"Settings!$C${r}"
         r += 1
         put(ws, f"B{r}", "Monthly ad rounding step")
         put(ws, f"C{r}", C.AD_MONTHLY_STEP, color=BLUE, fmt=COUNT)
@@ -413,7 +425,8 @@ class Model:
         header(ws, 4, ["Employee", "Country", "Department", "Level", "Gender", "FTE", "Salary", "Current band mid",
                        "Grade", "Occupation", "Market", "Sets level", "Grade index", "New min", "New mid", "New max",
                        "Compa, current", "Compa, new", "Range penetration", "Status", "Cost to minimum",
-                       "Above maximum", "Years to absorb"], height=32)
+                       "Above maximum", "Years to absorb", "Salary at least the minimum",
+                       "Men's average, same role and country"], height=32)
         first = 5
         last = first + len(p) - 1
         self.emp_rows = (first, last)
@@ -441,6 +454,9 @@ class Model:
             put(ws, f"V{i}", f"=MAX(0,G{i}-P{i})*F{i}", fmt=EUR)
             put(ws, f"W{i}", f'=IF(T{i}="Above",LN(G{i}/P{i})/LN(1+{self.lookup(R["lci_growth"], R["lci_c"], f"B{i}")}),0)',
                 fmt="0.0")
+            put(ws, f"X{i}", f"=MAX(G{i},N{i})", fmt=EUR)
+            put(ws, f"Y{i}", (f'=IFERROR(AVERAGEIFS($X${first}:$X${last},$B${first}:$B${last},B{i},$C${first}:$C${last},'
+                              f'C{i},$D${first}:$D${last},D{i},$E${first}:$E${last},"M"),X{i})'), fmt=EUR)
         step = max(1, len(p) // 40)
         for k in list(range(0, len(p), step))[:40]:
             i, t = first + k, p.iloc[k]
@@ -450,9 +466,10 @@ class Model:
                 self.check("Employees", f"{t.employee_id} {name}", v, f"Employees!{letter}{i}")
         E = lambda letter: f"Employees!${letter}${first}:${letter}${last}"
         R.update({"e_c": E("B"), "e_dep": E("C"), "e_gen": E("E"), "e_sal": E("G"), "e_mkt": E("K"), "e_flag": E("L"),
-                  "e_idx": E("M"), "e_cc": E("Q"), "e_cn": E("R"), "e_st": E("T"), "e_min": E("U"), "e_max": E("V")})
+                  "e_idx": E("M"), "e_cc": E("Q"), "e_cn": E("R"), "e_st": E("T"), "e_min": E("U"), "e_max": E("V"),
+                  "e_grade": E("I"), "e_after": E("X"), "e_menrole": E("Y")})
         ws.freeze_panes = "B5"
-        ws.auto_filter.ref = f"A4:W{last}"
+        ws.auto_filter.ref = f"A4:Y{last}"
 
     def structure_ranges(self, ws):
         R, o = self.refs, self.o
@@ -584,6 +601,49 @@ class Model:
                              "longer carries.", color=MUTED, italic=True)
         ws.freeze_panes = "B5"
 
+    # ---- Equal value: gender pay gap by grade ------------------------------------------------------
+    def equal_value(self, ws):
+        R, t = self.refs, self.o["gaps"].set_index(["country", "grade"])
+        title(ws, "Equal value: the women's pay gap in each grade, before and after the new minimum",
+              "Each grade is a category of workers of equal value (Article 9). Full-time base pay. What is left after "
+              "the lift splits into role mix and pay within the same role; the two add up.")
+        widths(ws, {"A": 10, "B": 8, **{col(k): 13 for k in range(3, 15)}})
+        header(ws, 4, ["Country", "Grade", "Women", "Men", "Women's average, today", "Men's average, today",
+                       "Gap today", "Women's average, after", "Men's average, after", "Gap after the lift",
+                       "Women at men's role average", "of which role mix", "of which within role",
+                       "5% or more after"], height=44)
+        r = 5
+        ok = lambda: f"AND(C{r}>={R['min_cell']},D{r}>={R['min_cell']})"
+        avg = lambda rng_, sex: (f'AVERAGEIFS({rng_},{R["e_c"]},$A{r},{R["e_grade"]},$B{r},{R["e_gen"]},"{sex}")')
+        for c in self.countries:
+            for g in self.grades:
+                put(ws, f"A{r}", c, color=BLUE)
+                put(ws, f"B{r}", g, color=BLUE)
+                put(ws, f"C{r}", f'=COUNTIFS({R["e_c"]},A{r},{R["e_grade"]},B{r},{R["e_gen"]},"F")', fmt=COUNT)
+                put(ws, f"D{r}", f'=COUNTIFS({R["e_c"]},A{r},{R["e_grade"]},B{r},{R["e_gen"]},"M")', fmt=COUNT)
+                for letter, rng_, sex in (("E", R["e_sal"], "F"), ("F", R["e_sal"], "M"), ("H", R["e_after"], "F"),
+                                          ("I", R["e_after"], "M"), ("K", R["e_menrole"], "F")):
+                    put(ws, f"{letter}{r}", f'=IF({ok()},{avg(rng_, sex)},"")', fmt=EUR)
+                put(ws, f"G{r}", f'=IF({ok()},1-E{r}/F{r},"")', fmt=PCT1, bold=True)
+                put(ws, f"J{r}", f'=IF({ok()},1-H{r}/I{r},"")', fmt=PCT1, bold=True)
+                put(ws, f"L{r}", f'=IF({ok()},1-K{r}/I{r},"")', fmt=PCT1)
+                put(ws, f"M{r}", f'=IF({ok()},(K{r}-H{r})/I{r},"")', fmt=PCT1)
+                put(ws, f"N{r}", f'=IF({ok()},IF(ABS(J{r})>={R["jpa"]},"Yes","No"),"n < {C.MIN_CELL}")')
+                x = t.loc[(c, g)]
+                self.check("Equal value", f"{c} grade {g} women", x["women"], f"'Equal value'!C{r}")
+                for letter, key in (("G", "gap_before"), ("J", "gap_after"), ("L", "role_mix"), ("M", "within_role")):
+                    v = x[key]
+                    self.check("Equal value", f"{c} grade {g} {key.replace('_', ' ')}", None if v != v else v,
+                               f"'Equal value'!{letter}{r}")
+                r += 1
+        ws.conditional_formatting.add(f"N5:N{r - 1}", CellIsRule(operator="equal", formula=['"Yes"'],
+                                                                 fill=PatternFill("solid", fgColor="F5C6C2")))
+        put(ws, f"A{r + 1}", "Gaps above zero favour men. The lift closes little of the gap: most of what is left is role "
+                             "mix, women in the roles of a grade that today's bands pay least, paid inside the range "
+                             "but low in it. Progression through the range (the Implementation sheet) is what closes it.",
+            color=MUTED, italic=True)
+        ws.freeze_panes = "C5"
+
     # ---- Job ads -----------------------------------------------------------------------------------
     def job_ads(self, ws):
         R, a = self.refs, self.o["ads"]
@@ -680,6 +740,8 @@ class Model:
         put(ws, "B17", "Sheets", bold=True, size=11)
         purpose = {
             "Summary": "Payroll against market, positions against the new ranges, costs, by country, gender and family.",
+            "Equal value": "The women's pay gap in each grade, today and after the lift to the minimum, split into role "
+                           "mix and pay within the same role.",
             "Structure": "Grade index, country level and the 28 ranges, with a chart per country.",
             "Job ads": "The range to publish for every role in every country, and the sentence for the advertisement.",
             "Employees": "One row per employee: current band, new range, compa-ratio, status, cost.",
