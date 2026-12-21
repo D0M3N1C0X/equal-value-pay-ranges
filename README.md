@@ -20,6 +20,10 @@
 
 <p align="center"><sub><b>Step 3 of 4</b> in <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/">pay transparency, from the data to the report</a>: <a href="https://d0m3n1c0x.github.io/where-pay-transparency-bites/dashboard/">what to expect</a> → <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/tool/">measure your gap</a> → <b>set fair ranges</b> → <a href="https://d0m3n1c0x.github.io/pay-transparency-readiness-kit/path/#report">report and explain</a>.</sub></p>
 
+<!-- portfolio-status:start · generated from d0m3n1c0x.github.io/map/portfolio.json by tools/map.py; edit there, not here -->
+> **Status: prototype.** The workbook matches Python and the tool accepts your own payroll. The market levels are public averages, and no real employer has used the ranges. Last checked: 21 December 2026.
+<!-- portfolio-status:end -->
+
 ## Why this matters
 
 Most multinationals pay through bands built family by family: at the same level, Tech earns more than Customer

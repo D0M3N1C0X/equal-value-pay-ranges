@@ -2,6 +2,14 @@
 
 What changed in the case and why, newest first. Figures quoted are the ones the pipeline produced at the time.
 
+## [1.1.0] - 2026-12-21
+
+Gathers the two December sections below.
+
+- **For contributors and first-time readers**: a status line in the README that says how far the project has been
+  tested, [CONTRIBUTING.md](CONTRIBUTING.md), issue forms and a pull request template.
+- **Lint in CI**, with the rules the rest of the portfolio uses.
+
 ## December 2026: depth for professionals
 
 - **The women's pay gap in each grade** (report section 6, sheet *Equal value*): each grade is a category of workers
