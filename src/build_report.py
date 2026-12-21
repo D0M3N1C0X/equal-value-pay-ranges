@@ -122,7 +122,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
               f"{names[lo_c].split(' · ')[1]} {signed(s.loc[lo_c, 'ratio'] - 1)}",
         "Payroll against what large employers pay for the same occupations, grades A–E, mid-2026"))
     fam_rows = [(d, [fam.loc[d, c] for c in names]) for d in C.DEPARTMENTS]
-    tech, cs = fam.loc["Tech"], fam.loc["Customer Service"]
+    tech = fam.loc["Tech"]
     (FIG / "02_family_compa.svg").write_text(charts.family_compa(
         fam_rows, f"Without family premiums, Tech sits {pct(tech.min() - 1)}–{pct(tech.max() - 1)} above the midpoint",
         "Average compa-ratio against the new equal-value midpoint, by family: dot = mean of the four countries, "
@@ -188,7 +188,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         f"({top['points']:.0f} points) has a midpoint {pct(top['band_mid'] / bottom['band_mid'] - 1)} above "
         f"{bottom['department']} {bottom['job_level']} ({bottom['points']:.0f} points). The evaluation gives no reason "
         f"for the difference; if the company keeps it, it needs a documented one.")
-    add(f"- **One pay scale, four markets.** Against large employers for the same occupations, payroll is "
+    add("- **One pay scale, four markets.** Against large employers for the same occupations, payroll is "
         + listing(f"{signed(s.loc[c, 'ratio'] - 1)} in {COUNTRY[c]}" for c in
                   s["ratio"].sort_values(ascending=False).index)
         + f". The bands put Poland at {pct(f['current_vs_it']['PL'])} of Italy; the market puts it at "
@@ -298,8 +298,8 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     add("![Compa-ratio by family](figures/02_family_compa.svg)")
     add("")
     pl = pl_positioning()
-    add(f"Poland's position is a policy choice the company never made explicitly. Setting its midpoints above the "
-        f"local market changes the picture:")
+    add("Poland's position is a policy choice the company never made explicitly. Setting its midpoints above the "
+        "local market changes the picture:")
     add("")
     add(table(["Poland positioned at", "Below minimum", "Above maximum", "Pay above maximum", "Cost to minimum"],
               [[pct(pos), pct(bl), pct(ab), m(ex, 2), m(tm, 2)] for pos, bl, ab, ex, tm in pl], "lrrrr"))

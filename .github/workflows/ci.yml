@@ -9,6 +9,17 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    # Style and likely bugs; the rules are in pyproject.toml.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.16.10
+      - run: ruff check .
+
   pipeline:
     runs-on: ubuntu-latest
     strategy:

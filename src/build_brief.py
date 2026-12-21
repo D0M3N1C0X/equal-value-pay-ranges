@@ -16,7 +16,7 @@ import html
 import pandas as pd
 
 import config as C
-from build_report import COUNTRY, k, m, pct, plan_facts, signed
+from build_report import m, pct, plan_facts, signed
 
 OUT = C.DELIVERABLES / "brief.html"
 SITE_URL = "https://d0m3n1c0x.github.io/equal-value-pay-ranges/"
