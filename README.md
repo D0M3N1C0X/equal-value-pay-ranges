@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site-assets/cover-dark.png">
-  <img alt="Pay ranges that pay the job, not the family: 74% between midpoints inside one grade, €3.02M a year to bring 824 people to the new minimum, 144 ranges ready to advertise." src="site-assets/cover-light.png">
-</picture>
+<a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/"><img src="site-assets/cover.svg" alt="One pay range for work of equal value. Seven grades in Italy, priced on Eurostat data, with every person placed." width="100%"></a>
 
 <p align="center">
   <a href="https://d0m3n1c0x.github.io/equal-value-pay-ranges/tool/"><b>Build ranges on your own payroll</b></a> ·
