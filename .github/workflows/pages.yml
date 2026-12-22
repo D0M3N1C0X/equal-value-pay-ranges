@@ -33,7 +33,7 @@ jobs:
         run: |
           cp reports/index.html site/index.html
           cp -r reports/figures site/figures
-          cp deliverables/equal_value_pay_ranges.xlsx deliverables/brief.pdf site/
+          cp deliverables/equal_value_pay_ranges.xlsx deliverables/brief.pdf reports/robustness.csv site/
           # the range builder, step 3 of the pay transparency path, with its sample employer
           mkdir -p site/tool
           cp -R web/* site/tool/
@@ -49,6 +49,9 @@ jobs:
           meta = Path("site-assets/og-meta.html").read_text(encoding="utf-8")
           page.write_text(html.replace("<head>", "<head>\n" + meta, 1), encoding="utf-8")
           PY
+
+      - name: Check every link inside the site
+        run: python3 tools/check_site.py site
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
