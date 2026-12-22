@@ -8,6 +8,7 @@ Gathers the two December sections below.
 
 - **Broken links on the site**: the report linked `robustness.csv`, which was never published with it. `tools/check_site.py` now stops a
   publication with a link that leads nowhere.
+- **On a phone**: the report and the tool were wider than the screen and scrolled sideways; now only its tables and charts do.
 - **For contributors and first-time readers**: a status line in the README that says how far the project has been
   tested, [CONTRIBUTING.md](CONTRIBUTING.md), issue forms and a pull request template.
 - **Lint in CI**, with the rules the rest of the portfolio uses.
