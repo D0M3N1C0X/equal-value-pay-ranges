@@ -11,9 +11,9 @@
 - **The current bands pay the family, not the job.** At the same level, Tech's midpoint is 39% above Customer Service's. Inside grade B, Tech L2 (185 points) has a midpoint 74% above Customer Service L1 (175 points). The evaluation gives no reason for the difference; if the company keeps it, it needs a documented one.
 - **One pay scale, four markets.** Against large employers for the same occupations, payroll is +13.6% in Poland, −1.0% in Spain, −7.0% in Italy and −9.7% in Germany. The bands put Poland at 81% of Italy; the market puts it at 66%.
 - **Bringing everyone to the new minimum costs €3.02M a year for 824 people, 58% of it for women.** In Italy 42% of women fall below the minimum against 26% of men. The families the bands pay least employ more women: Customer Service is 55% women and HR 58%, Tech 41%.
-- **739 people are paid above their new maximum, €3.48M a year, 66% of it in Poland.** Their pay is protected, not cut; at Polish wage growth the ranges catch up in about 1.3 years.
+- **739 people are paid above their new maximum, €3.48M a year, 66% of it in Poland.** Their pay is protected, not cut; at Polish wage growth the ranges reach half of the people above them in Poland within 1.3 years.
 - **Every role now has a range to advertise.** Customer Service L1: EUR 27,500 – 36,000 gross per year in Italy, PLN 6,400 – 8,500 gross per month in Poland. All 144 are in [the workbook](../deliverables/equal_value_pay_ranges.xlsx) and the [range finder](../site/ads.html), also as each job market writes it: *RAL 27.500 – 36.000 € lordi annui, tempo pieno*.
-- **The new minimum alone does not close the gender gap; two reviews nearly do.** Grades with a women's gap of 5% or more in base pay: 11 today, 8 once everyone is at the minimum, 3 after two reviews in which merit favours pay low in the range. What is left needs a joint pay assessment or an objective reason.
+- **The new minimum alone does not close the gender gap; two reviews nearly do.** Grades with a gender gap of 5% or more in base pay, in either direction: 11 today (9 against women), 8 once everyone is at the minimum, 3 after two reviews in which merit favours pay low in the range (2 against women). What is left needs a joint pay assessment or an objective reason.
 - **In Italy the collective agreement sets a floor the grades do not see.** 5 roles have a range that starts below the CCNL Terziario minimum of their level (7 by February 2027): their advertised range starts at the CCNL minimum. With the classification used here, 120 of today's salaries sit below it.
 - **Two reviews cost €13.3M in pay, €16.9M with employer on-costs**: €9.8M is the merit budget the company would spend anyway, €3.52M the catch-up to the minimum. The number to check first is the large-employer premium: with none, the cost of the new minimum falls to €1.3M; at the highest published, it rises to €7.9M.
 
@@ -115,7 +115,7 @@ Article 6 then asks for the criteria that move someone through the range: perfor
 
 ## 6. Does the structure close the gender gap?
 
-Each grade is a category of workers of equal value, the unit of Article 9. In base pay, 11 of the 26 grades large enough to report have a women's gap of 5% or more today. Bringing everyone to the new minimum leaves 8: most of the gap is **role mix**, women in the roles of a grade that today's bands pay least, now inside the range but low in it, and the minimum does nothing for them. Two reviews that give more merit to pay low in the range leave 3.
+Each grade is a category of workers of equal value, the unit of Article 9. In base pay, 11 of the 26 grades large enough to report have a gender gap of 5% or more today: 9 against women, 2 against men, and the threshold counts both. Bringing everyone to the new minimum leaves 8: most of the gap is **role mix**, women in the roles of a grade that today's bands pay least, now inside the range but low in it, and the minimum does nothing for them. Two reviews that give more merit to pay low in the range leave 3, 2 of them against women.
 
 ![Gap by grade](figures/05_gap_steps.svg)
 

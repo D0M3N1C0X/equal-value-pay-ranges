@@ -96,7 +96,7 @@ i {{ font-style: normal; color: var(--soft); }}
 <div class="kpis">
   <div class="kpi"><b>{pct(fp.max() - 1)}</b><span>widest gap between band midpoints inside one grade of equal value</span></div>
   <div class="kpi"><b>{m(f["to_min"], 2)}</b><span>a year to bring {f["below"]:,} people to the new minimum, {pct(f["to_min_women"] / f["to_min"])} for women</span></div>
-  <div class="kpi"><b>{q["flag_before"]} → {q["flag_plan"]}</b><span>grades with a women's gap of {pct(C.JPA_THRESHOLD)}+, today and after two reviews</span></div>
+  <div class="kpi"><b>{q["flag_before"]} → {q["flag_plan"]}</b><span>grades with a gender gap of {pct(C.JPA_THRESHOLD)}+ either way, today and after two reviews</span></div>
   <div class="kpi"><b>{m(q["catch_up"], 2)}</b><span>catch-up over two reviews, on top of the merit budget</span></div>
   <div class="kpi"><b>{len(q["ccnl_short"])}</b><span>Italian roles whose range starts below the CCNL minimum ({len(short)} in 2027)</span></div>
 </div>

@@ -4,7 +4,7 @@ the whole model run again. Python only: the workbook is the live version of the 
 
 Measured on what the report asks the head of reward to decide on: the cost of bringing everyone to the new
 minimum, how many people that is, the pay above the new maximum, the catch-up over the two reviews, and how many
-grades are left with a women's gap of 5% or more after them.
+grades are left with a gender gap of 5% or more, either way, after them.
 
     python src/robustness.py      # writes reports/robustness.csv and the tornado chart
 """

@@ -2,6 +2,17 @@
 
 What changed in the case and why, newest first. Figures quoted are the ones the pipeline produced at the time.
 
+## [Unreleased]
+
+### Fixed
+- **Which way the gaps go.** "Grades with a women's gap of 5% or more: 11" counted gaps in both directions, as the 5%
+  threshold does: 9 are against women and 2 against men today, 2 and 1 after two reviews. The report, the brief, the
+  README and figure 5 now say so. No figure changes.
+- **Pay above the maximum in Poland**: about 1.3 years is when the ranges have caught up with half of the people above
+  them, not with everyone.
+- **The range builder reads files as Excel saves them**: a CSV in Excel's own encoding kept its accents broken, and a
+  tab-separated file or a title above the columns was not understood. `tests/js/check_table.mjs` checks each in CI.
+
 ## [1.1.0] - 2026-12-21
 
 Gathers the two December sections below.
