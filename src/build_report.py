@@ -97,7 +97,8 @@ def plan_facts(o: dict) -> dict:
     g = o["gaps"].merge(o["gaps_plan"], on=["country", "grade"])
     ps = o["plan_summary"]
     cc, people = o["ccnl"], o["ccnl_people"]
-    return {"g": g, "ps": ps, "flag_before": int(g["flag_before"].sum()), "flag_after": int(g["flag_after"].sum()),
+    against = {k: int((g[f"gap_{k}"] >= C.JPA_THRESHOLD).sum()) for k in ("before", "after", "plan")}   # the rest favour women
+    return {"g": g, "ps": ps, "against": against, "flag_before": int(g["flag_before"].sum()), "flag_after": int(g["flag_after"].sum()),
             "flag_plan": int(g["flag_plan"].sum()), "catch_up": ps["catch_up"].sum(), "merit": ps["merit"].sum(),
             "lumps": ps["lump_sums"].sum(), "loaded": ps["total_loaded"].sum(), "total": ps["total"].sum(),
             "above_end": int(ps.loc[ps["review"] == C.REVIEWS[-1], "above_after"].sum()),
@@ -147,7 +148,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     (FIG / "05_gap_steps.svg").write_text(charts.gap_steps(
         [(f"{names[t.country].split(' · ')[1]} · grade {t.grade}", t.gap_before, t.gap_after, t.gap_plan)
          for t in shown.itertuples()], C.JPA_THRESHOLD,
-        f"Grades with a women's gap of {pct(C.JPA_THRESHOLD)} or more: {q['flag_before']} today, "
+        f"Grades with a gender gap of {pct(C.JPA_THRESHOLD)} or more: {q['flag_before']} today, "
         f"{q['flag_plan']} after two reviews",
         "Women's gap in base pay by grade (above zero favours men): today, at the new minimum, after two pay reviews"))
     rob_base = rob.iloc[0]
@@ -198,17 +199,19 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         f"{pct(it_m)} of men. The families the bands pay least employ more women: Customer Service is "
         f"{pct(f['women']['Customer Service'])} women and HR {pct(f['women']['HR'])}, Tech {pct(f['women']['Tech'])}.")
     add(f"- **{f['above']:,} people are paid above their new maximum, {m(f['above_max'], 2)} a year, "
-        f"{pct(pl_share)} of it in Poland.** Their pay is protected, not cut; at Polish wage growth the ranges catch "
-        f"up in about {f['years']['PL']:.1f} years.")
+        f"{pct(pl_share)} of it in Poland.** Their pay is protected, not cut; at Polish wage growth the ranges reach "
+        f"half of the people above them in Poland within {f['years']['PL']:.1f} years.")
     add(f"- **Every role now has a range to advertise.** Customer Service L1: "
         f"{ads.loc[('Customer Service L1', 'IT'), 'text'].replace(', full time', '')} in Italy, "
         f"{ads.loc[('Customer Service L1', 'PL'), 'text'].replace(', full time', '')} in Poland. "
         f"All 144 are in [the workbook](../deliverables/equal_value_pay_ranges.xlsx) and the "
         f"[range finder](../site/ads.html), also as each job market writes it: "
         f"*{ads.loc[('Customer Service L1', 'IT'), 'text_local']}*.")
-    add(f"- **The new minimum alone does not close the gender gap; two reviews nearly do.** Grades with a women's gap "
-        f"of {pct(C.JPA_THRESHOLD)} or more in base pay: {q['flag_before']} today, {q['flag_after']} once everyone is "
-        f"at the minimum, {q['flag_plan']} after two reviews in which merit favours pay low in the range. What is "
+    add(f"- **The new minimum alone does not close the gender gap; two reviews nearly do.** Grades with a gender gap "
+        f"of {pct(C.JPA_THRESHOLD)} or more in base pay, in either direction: {q['flag_before']} today "
+        f"({q['against']['before']} against women), {q['flag_after']} once everyone is "
+        f"at the minimum, {q['flag_plan']} after two reviews in which merit favours pay low in the range "
+        f"({q['against']['plan']} against women). What is "
         f"left needs a joint pay assessment or an objective reason.")
     add(f"- **In Italy the collective agreement sets a floor the grades do not see.** "
         f"{len(q['ccnl_short'])} roles have a range that starts below the CCNL Terziario minimum of their level "
@@ -335,11 +338,12 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     add("## 6. Does the structure close the gender gap?")
     add("")
     add(f"Each grade is a category of workers of equal value, the unit of Article 9. In base pay, {q['flag_before']} of "
-        f"the {int(g['gap_before'].notna().sum())} grades large enough to report have a women's gap of "
-        f"{pct(C.JPA_THRESHOLD)} or more today. Bringing everyone to the new minimum leaves {q['flag_after']}: most of "
+        f"the {int(g['gap_before'].notna().sum())} grades large enough to report have a gender gap of "
+        f"{pct(C.JPA_THRESHOLD)} or more today: {q['against']['before']} against women, "
+        f"{q['flag_before'] - q['against']['before']} against men, and the threshold counts both. Bringing everyone to the new minimum leaves {q['flag_after']}: most of "
         f"the gap is **role mix**, women in the roles of a grade that today's bands pay least, now inside the range "
         f"but low in it, and the minimum does nothing for them. Two reviews that give more merit to pay low in the "
-        f"range leave {q['flag_plan']}.")
+        f"range leave {q['flag_plan']}, {q['against']['plan']} of them against women.")
     add("")
     add("![Gap by grade](figures/05_gap_steps.svg)")
     add("")

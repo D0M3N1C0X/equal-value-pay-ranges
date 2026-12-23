@@ -36,7 +36,7 @@
 |---|---:|---:|
 | People below the minimum | | |
 | People above the maximum | | |
-| Grades with a women's gap of 5% or more | | |
+| Grades with a gender gap of 5% or more, either way | | |
 
 Grades still at 5% or more after two reviews, and the next step for each (objective reason documented, or joint pay
 assessment with employee representatives):

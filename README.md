@@ -47,11 +47,11 @@ for every role.
 |---|---|
 | **The bands pay the family, not the job.** At the same level Tech's midpoint is 39% above Customer Service's; inside one grade of equal value, midpoints differ by up to 74%. | **One scale, four markets.** Against large employers for the same occupations, payroll is +13.6% in Poland, −1.0% in Spain, −7.0% in Italy and −9.7% in Germany. The bands put Poland at 81% of Italy; the market at 66%. |
 | **Bringing everyone to the new minimum costs €3.02M a year for 824 people, 58% of it for women.** In Italy 42% of women fall below the minimum against 26% of men. | **739 people sit above their new maximum, €3.48M a year, 66% of it in Poland**: pay protected, not cut, while the ranges catch up. |
-| **The minimum alone does not close the gender gap; two reviews nearly do.** Grades with a women's gap of 5% or more: 11 today, 8 at the new minimum, 3 after two reviews in which merit favours pay low in the range. | **Two reviews cost €13.3M in pay, €3.52M of it catch-up** on top of the merit budget. In Italy 5 roles start below the CCNL Terziario minimum (7 by 2027): their range starts at the agreement. |
+| **The minimum alone does not close the gender gap; two reviews nearly do.** Grades with a gender gap of 5% or more, either way: 11 today, 8 at the new minimum, 3 after two reviews in which merit favours pay low in the range. | **Two reviews cost €13.3M in pay, €3.52M of it catch-up** on top of the merit budget. In Italy 5 roles start below the CCNL Terziario minimum (7 by 2027): their range starts at the agreement. |
 
 <img alt="One pay scale, four markets" src="reports/figures/01_market_position.svg" width="100%">
 
-<img alt="Grades with a women's gap of 5% or more: 11 today, 3 after two reviews" src="reports/figures/05_gap_steps.svg" width="100%">
+<img alt="Grades with a gender gap of 5% or more: 11 today, 3 after two reviews" src="reports/figures/05_gap_steps.svg" width="100%">
 
 ## The range for any vacancy
 
