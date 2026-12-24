@@ -57,6 +57,9 @@ jobs:
       - name: The browser tool reads files as Excel saves them
         run: node tests/js/check_table.mjs
 
+      - name: The staff list shared with the other HR tools gives the same payroll
+        run: node tests/js/check_shelf.mjs
+
   workbook:
     # The full model, recalculated by a real spreadsheet engine and checked against pandas.
     runs-on: ubuntu-latest

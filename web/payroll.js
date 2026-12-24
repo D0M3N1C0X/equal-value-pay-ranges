@@ -1,7 +1,8 @@
 // The payroll table in, workers out: the one place where the page reads a payroll. A table is what design/table.js
 // returns (headers, rows, decimalComma); a mapping gives, for each field below, the header that holds it.
-import { applyMapping, normalise } from "./design/table.js";
-import { number, sex } from "./engine.js";
+import { applyMapping, matchColumns, normalise } from "./design/table.js";
+import { gradeOfCategory, number, sex } from "./engine.js";
+import { columns, isPolish, view } from "./shelf/shelf.js";
 
 // The columns, with the names exports often use for them (as in the kit's tool). `extra` ones are shown apart.
 export const PAYROLL_FIELDS = [
@@ -44,4 +45,39 @@ export function workersFrom(table, mapping, { payments = 1, fullTimeHours = 40, 
       ...Object.fromEntries(AMOUNTS.map((k) => [k, mapping[k] ? num(r[k]) || 0 : 0])),
       agreement_level: mapping.agreement_level ? String(r.agreement_level ?? "").trim() : "" };
   });
+}
+
+// ---- the staff list shared by the HR tools (shelf/) --------------------------------------------------------------------
+// The same column under its name there. Here pay is what is paid, in the currency of each country.
+const SHARED = { worker_id: "employee_id", country: "country", role: "role", gender: "gender", base_pay: "base_salary", fte: "fte",
+  weekly_hours: "weekly_hours", bonus: "bonus" };
+const anyPolish = (table, header, country) => (header ? table.rows.some((r) => isPolish(r[header])) : isPolish(country));
+
+// The payroll open here, as the shelf keeps it. rate: zloty for one euro.
+export function toShelf(file, mapping, { payments = 1, country = "", rate = 0 } = {}) {
+  const m = Object.fromEntries(Object.entries(SHARED).map(([k, s]) => [s, mapping[k] || ""]).filter(([s, h]) => h || !["role", "country", "bonus"].includes(s)));
+  if (mapping.category && !columns(file, m).find((c) => c.header === mapping.category)?.key) m.category = mapping.category;
+  return { table: file, name: file.name, mapping: m, extra: PAYROLL_FIELDS.filter((f) => f.extra && mapping[f.key]).map((f) => mapping[f.key]),
+    answers: { multiplier: payments, paid: true, country, pln: anyPolish(file, mapping.country, country), eurPln: rate } };
+}
+
+// A list from the shelf, as a payroll: { file, mapping, payments, country, converted }. Full-time pay becomes what
+// part-timers are paid, and Polish pay written in euro becomes zloty (converted is then the rate used).
+export function fromShelf(list, cfg) {
+  const v = view(list, { keys: [...Object.values(SHARED), "category", "level", "other_costs"], paid: true }), m = v.mapping, a = v.answers;
+  const mapping = Object.fromEntries(Object.entries(SHARED).map(([k, s]) => [k, m[s] || ""])), taken = new Set(Object.values(mapping));
+  // the columns only this tool knows are recognised by their header, as in a file
+  for (const [k, h] of Object.entries(matchColumns(v.table.headers, PAYROLL_FIELDS).mapping)) if (!(k in SHARED) && k !== "category" && !taken.has(h)) mapping[k] = h;
+  // a level counts as a grade only when it is written as one, A to G: any other needs the role grid
+  mapping.category = [m.category, m.level].find((h) => h && v.table.rows.some((r) => gradeOfCategory(r[h], cfg))) || "";
+  // full-time pay with hours and no share: dividing by the hours would raise it twice
+  if (!mapping.fte && !a.paid) mapping.weekly_hours = "";
+  let rows = v.table.rows, converted = 0;
+  if (!a.pln && anyPolish(v.table, mapping.country, a.country)) {
+    converted = a.eurPln > 0 ? a.eurPln : cfg.eur_pln;
+    const money = new Set([mapping.base_pay, ...AMOUNTS.map((k) => mapping[k])].filter(Boolean));
+    rows = rows.map((r) => (isPolish(mapping.country ? r[mapping.country] : a.country)
+      ? { ...r, ...Object.fromEntries([...money].map((h) => [h, number(r[h], v.table.decimalComma)]).filter(([, x]) => !Number.isNaN(x)).map(([h, x]) => [h, Math.round(x * converted * 100) / 100])) } : r));
+  }
+  return { file: { name: v.name, ...v.table, rows }, mapping, payments: a.multiplier, country: a.country, converted };
 }

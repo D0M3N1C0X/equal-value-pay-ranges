@@ -42,7 +42,7 @@ def cfg(out: dict) -> dict:
         "spread": C.SPREAD, "min_progression": C.MIN_PROGRESSION,
         "ad_step": C.AD_STEP, "ad_monthly_step": C.AD_MONTHLY_STEP, "ad_period": C.AD_PERIOD,
         "ad_local": {c: {k: v for k, v in r.items() if k != "why"} for c, r in C.AD_LOCAL.items()},
-        "currency": C.CURRENCY, "entities": C.ENTITIES, "market": market(out),
+        "currency": C.CURRENCY, "eur_pln": C.EUR_PLN, "entities": C.ENTITIES, "market": market(out),
         "parts": own_ranges.PARTS, "min_cell": C.MIN_CELL, "jpa": C.JPA_THRESHOLD, "agreements": agreements(),
         "ad_agreement": {c: {k: C.AD_PACKAGE[c][k] for k in ("agreement", "executive")} for c in agreements()},
         "market_note": f"Eurostat SES {C.MARKET_YEAR}, aged to {C.SNAPSHOT.isoformat()}, large employers",

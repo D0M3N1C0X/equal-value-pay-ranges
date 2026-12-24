@@ -1,8 +1,10 @@
 // The range builder's page: payroll and role grid in, columns matched, ranges built, shown and downloaded.
 // The calculations are in engine.js, checked against src/own_ranges.py on every change; this file only moves data
-// between the user and them. Files are read in the page and never uploaded.
+// between the user and them. Files are read in the page and never uploaded; a staff list stays on the device only when
+// the user asks for it (shelf/).
 import { run, number } from "./engine.js";
-import { PAYROLL_FIELDS as CAMPI, workersFrom } from "./payroll.js";
+import { PAYROLL_FIELDS as CAMPI, fromShelf, toShelf, workersFrom } from "./payroll.js";
+import { shelfStrip } from "./shelf/strip.js";
 import { createI18n } from "./design/i18n.js";
 import { readTable, parseCsv, matchColumns, applyMapping, download } from "./design/table.js";
 import { writeXlsx } from "./design/xlsx.js";
@@ -14,7 +16,7 @@ const UI = {
     brand: "Equal-value pay ranges", eyebrow: "EU Pay Transparency Directive · Articles 4, 5 and 6",
     title: "Build pay ranges of equal value on your own payroll",
     lead: "One range per grade and country, who is paid below the minimum and what bringing them up costs, women and men apart, and the range to publish in each job advert.",
-    privacy: "Use pseudonymous worker IDs. The files are read in this page and never uploaded; nothing is kept after you close it except the language. The Excel download is confidential company data.",
+    privacy: "Use pseudonymous worker IDs. The files are read in this page and never uploaded; nothing is kept after you close it except the language, and the staff list if you choose to keep it, locked with your password. The Excel download is confidential company data.",
     pathTitle: "Pay transparency, step by step", pathHow: "how the steps fit",
     pathStep1: "What to expect", pathStep2: "Measure your gap", pathStep3: "Set fair ranges", pathStep4: "Report and explain",
     step1: "The files", step1sub: "The same two files as the pay gap assessment: a payroll export, and the role grid it lets you download.",
@@ -30,6 +32,8 @@ const UI = {
     ancoraMarket: "The market, for Italy, Poland, Germany and Spain",
     ancoraMarketSub: "The midpoints of the worked example, priced on what large employers pay for the same occupations (Eurostat). Other countries fall back on your own pay.",
     valutaNota: "Pay is read in each country's currency: złoty for Poland, euro elsewhere.",
+    daOrganico: "This list has roles but no grades from A to G. Add the role grid to build the ranges: step 2, the pay gap assessment, lets you download it.",
+    daCambio: "Polish pay was in euro in this list: here it is in złoty, at {x} for one euro.",
     esegui: "Build the ranges", pulisci: "Clear the files", entitaLabel: "Country",
     f_worker_id: "Worker ID", f_country: "Country", f_role: "Role", f_gender: "Gender", f_base_pay: "Base pay",
     f_fte: "Full-time share (FTE)", f_weekly_hours: "Weekly hours", f_category: "Category or grade",
@@ -78,7 +82,7 @@ const UI = {
     brand: "Fasce retributive di pari valore", eyebrow: "Direttiva UE sulla trasparenza retributiva · articoli 4, 5 e 6",
     title: "Costruisci fasce retributive di pari valore sulle tue paghe",
     lead: "Una fascia per grado e paese, chi è pagato sotto il minimo e quanto costa portarlo su, donne e uomini separati, e la fascia da pubblicare in ogni annuncio.",
-    privacy: "Usa codici lavoratore pseudonimi. I file vengono letti in questa pagina e mai caricati; alla chiusura non resta nulla tranne la lingua. Il file Excel scaricato è un dato aziendale riservato.",
+    privacy: "Usa codici lavoratore pseudonimi. I file vengono letti in questa pagina e mai caricati; alla chiusura non resta nulla tranne la lingua, e l'organico se scegli di tenerlo, chiuso con la tua password. Il file Excel scaricato è un dato aziendale riservato.",
     pathTitle: "Trasparenza retributiva, passo per passo", pathHow: "come si collegano i passi",
     pathStep1: "Cosa aspettarsi", pathStep2: "Misura il tuo divario", pathStep3: "Fasce di pari valore", pathStep4: "Comunica e spiega",
     step1: "I file", step1sub: "Gli stessi due file della verifica del divario: un export paghe e la griglia dei ruoli che ti fa scaricare.",
@@ -94,6 +98,8 @@ const UI = {
     ancoraMarket: "Il mercato, per Italia, Polonia, Germania e Spagna",
     ancoraMarketSub: "I punti medi dell'esempio svolto, calcolati su quanto pagano le grandi imprese per le stesse professioni (Eurostat). Gli altri paesi usano le tue paghe.",
     valutaNota: "Le paghe si leggono nella valuta di ogni paese: złoty per la Polonia, euro altrove.",
+    daOrganico: "Questo organico ha i ruoli ma non i gradi da A a G. Aggiungi la griglia dei ruoli per costruire le fasce: la scarichi dal passo 2, la verifica del divario.",
+    daCambio: "Nell'organico le paghe polacche erano in euro: qui sono in złoty, a {x} per un euro.",
     esegui: "Costruisci le fasce", pulisci: "Svuota i file", entitaLabel: "Paese",
     f_worker_id: "Codice lavoratore", f_country: "Paese", f_role: "Ruolo", f_gender: "Genere", f_base_pay: "Retribuzione base",
     f_fte: "Quota di tempo pieno (FTE)", f_weekly_hours: "Ore settimanali", f_category: "Categoria o grado",
@@ -175,7 +181,7 @@ async function prendiFile(slot, file) {
     messaggio("");
     if (slot === "paghe") mapping = matchColumns(table.headers, CAMPI).mapping;
     risultato = null; $("risultati").style.display = "none";
-    disegnaMappa(); pronto();
+    disegnaMappa(); pronto(); scaffale.refresh();
   } catch (e) { messaggio(e.message); }
 }
 for (const slot of ["paghe", "griglia"]) {
@@ -198,6 +204,7 @@ function disegnaMappa() {
   $("mappa").innerHTML = CAMPI.filter((c) => !c.extra).map(riga).join("") +
     `<details class="extra"${aperto ? " open" : ""}><summary>${esc(t("extra"))}</summary><p class="note">${esc(t("extraSub"))}</p><div class="s-map">${extra.map(riga).join("")}</div></details>`;
   $("mappa").querySelectorAll("select").forEach((s) => s.addEventListener("change", () => { mapping[s.dataset.k] = s.value; disegnaMappa(); pronto(); }));
+  $("da-organico").textContent = [f.converted && t("daCambio", { x: i18n.number(f.converted, 4) }), f.shelf && mapping.role && !mapping.category && !files.griglia && t("daOrganico")].filter(Boolean).join(" ");
   $("campo-paese").style.display = mapping.country ? "none" : "";
   $("campo-tabelle").style.display = mapping.agreement_level ? "" : "none";
   $("campo-ore").style.display = mapping.weekly_hours && !mapping.fte ? "" : "none";
@@ -325,12 +332,12 @@ $("esempio").addEventListener("click", async () => {
     for (const [slot, name] of [["paghe", "sample_payroll.csv"], ["griglia", "sample_job_evaluation.csv"]]) {
       const text = await fetch(name).then((r) => r.text());
       const table = parseCsv(text);
-      files[slot] = { name, ...table };
+      files[slot] = { name, sample: true, ...table };
       $(`nome-${slot}`).textContent = name; $(`drop-${slot}`).classList.add("is-done");
     }
     mapping = matchColumns(files.paghe.headers, CAMPI).mapping;
     $("tabelle").checked = true;      // the sample's levels are those of the built-in tables
-    messaggio(""); disegnaMappa(); pronto();
+    messaggio(""); disegnaMappa(); pronto(); scaffale.refresh();
     $("esegui").click();
   } catch (e) { messaggio(e.message); }
 });
@@ -338,8 +345,24 @@ $("esempio").addEventListener("click", async () => {
 $("pulisci").addEventListener("click", () => {
   files.paghe = files.griglia = null; mapping = {}; risultato = null; $("tabelle").checked = false;
   for (const slot of ["paghe", "griglia"]) { $(`file-${slot}`).value = ""; $(`nome-${slot}`).textContent = ""; $(`drop-${slot}`).classList.remove("is-done"); }
-  $("risultati").style.display = "none"; disegnaMappa(); pronto(); messaggio("");
+  $("risultati").style.display = "none"; disegnaMappa(); pronto(); messaggio(""); scaffale.refresh();
 });
+
+// ---- the staff list kept on this device for all the HR tools ------------------------------------------------
+const scaffale = shelfStrip({ at: $("shelf"), i18n,
+  current: () => files.paghe && { ...toShelf(files.paghe, mapping, { payments: PERIODI[$("periodo").value], country: $("paese").value.trim().toUpperCase(), rate: CFG.eur_pln }), sample: files.paghe.sample },
+  use: (list) => {
+    const p = fromShelf(list, CFG);
+    files.paghe = { ...p.file, shelf: true, converted: p.converted };
+    mapping = p.mapping; risultato = null; $("risultati").style.display = "none"; $("tabelle").checked = false;
+    // the sample's grid scores the sample's roles
+    if (files.griglia?.sample) { files.griglia = null; $("nome-griglia").textContent = ""; $("drop-griglia").classList.remove("is-done"); }
+    $("file-paghe").value = ""; $("nome-paghe").textContent = p.file.name; $("drop-paghe").classList.add("is-done");
+    $("periodo").value = Object.keys(PERIODI).find((k) => PERIODI[k] === p.payments) || "pAnnuale";
+    $("paese").value = p.country || "IT";
+    messaggio(""); disegnaMappa(); pronto();
+    $("passo-colonne").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  } });
 
 ["periodo", "ore", "paese"].forEach((id) => $(id).addEventListener("change", pronto));
 i18n.onChange(() => { opzioni(); disegnaMappa(); mostra(); });

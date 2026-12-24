@@ -20,6 +20,9 @@ Italy's thirteenth month and Spain's two extra payments are now base pay. Poland
 | Italian roles that start below the CCNL, now and in 2027 | 5 and 7 | 2 and 2 |
 
 ### Added
+- **One staff list for every HR tool**: the range builder opens the list a company has already loaded for the budget, the
+  workforce plan or the pay gap, and can keep the payroll loaded here for them. It stays on the device, locked with a
+  password. Full-time pay is turned into what part-timers are paid, and Polish pay in euro into zloty, with the rate shown.
 - **Total pay** (report section 7, sheets *Total pay* and *Package*): bonus, commission, allowances and an illustrative
   benefits plan on top of base pay. The gap of each grade splits into what each part adds: 11 grades at 5% or more in
   base pay, 8 in total pay. Sales is tested with and without the target commission.
