@@ -16,14 +16,14 @@ import html
 import pandas as pd
 
 import config as C
-from build_report import m, pct, plan_facts, signed
+from build_report import COUNTRY, k, m, pct, plan_facts, signed, total_facts
 
 OUT = C.DELIVERABLES / "brief.html"
 SITE_URL = "https://d0m3n1c0x.github.io/equal-value-pay-ranges/"
 
 
 def build(o: dict, f: dict, rob: pd.DataFrame) -> str:
-    q = plan_facts(o)
+    q, z = plan_facts(o), total_facts(o)
     s, ps = f["s"], q["ps"]
     names = C.ENTITIES
     base = rob.iloc[0]
@@ -43,6 +43,8 @@ def build(o: dict, f: dict, rob: pd.DataFrame) -> str:
                         f"<td>{signed(t.gap_before)}</td><td>{signed(t.gap_after)}</td>"
                         f"<td>{'<b>' if t.flag_plan else ''}{signed(t.gap_plan)}{'</b>' if t.flag_plan else ''}</td></tr>")
     short = q["ccnl_short_latest"]
+    low = s["ratio"].idxmin()
+    tight = q["statutory"]["headroom"].min()
     ads = o["ads"].set_index(["role", "country"])
 
     page = f"""<!doctype html>
@@ -106,8 +108,8 @@ i {{ font-style: normal; color: var(--soft); }}
   <h2><span class="no">1</span>Today the bands pay the family</h2>
   <p>At the same level Tech's midpoint is {pct(fp["D"] - 1)} above Customer Service's, and the families paid least
   employ the most women. One scale is stretched over four markets: payroll runs
-  {signed(s.loc["PL", "ratio"] - 1)} against large employers in Poland and {signed(s.loc["DE", "ratio"] - 1)} in
-  Germany.</p>
+  {signed(s.loc["PL", "ratio"] - 1)} against large employers in Poland and {signed(s.loc[low, "ratio"] - 1)} in
+  {COUNTRY[low]}.</p>
   <h2><span class="no">2</span>The proposal</h2>
   <p>Seven grades from the job evaluation (skills, effort, responsibility, working conditions), one range per grade
   and country, the midpoint priced on Eurostat earnings for the same occupations. Every role gets a range to
@@ -121,9 +123,13 @@ i {{ font-style: normal; color: var(--soft); }}
   </table>
   <p>Merit follows a published matrix (performance × position in the range), within each country's budget; pay
   above the maximum is protected and takes merit as a lump sum. By the second review nobody is below the minimum.</p>
+  <h2><span class="no">3</span>Total pay</h2>
+  <p>Bonus, commission, allowances and benefits add {pct(z["on_top"])} to base pay. In total pay {z["flag_total"]} grades
+  are at {pct(C.JPA_THRESHOLD)} or more, against {z["flag_base"]} in base pay. In Sales {z["below_base"]} people are below
+  the minimum on base pay and {z["below_with"]} once the target commission counts.</p>
 </section>
 <section>
-  <h2><span class="no">3</span>The gender gap: the minimum is not enough</h2>
+  <h2><span class="no">4</span>The gender gap: the minimum is not enough</h2>
   <p>Most of the gap inside a grade is role mix: women in the roles today's bands pay least, now in the range but
   low in it. Lifting everyone to the minimum leaves {q["flag_after"]} grades at {pct(C.JPA_THRESHOLD)} or more;
   merit that favours pay low in the range leaves {q["flag_plan"]}.</p>
@@ -133,10 +139,11 @@ i {{ font-style: normal; color: var(--soft); }}
 {chr(10).join(gap_rows)}
   </tbody>
   </table>
-  <h2><span class="no">4</span>Legal floors</h2>
-  <p>Every range clears the 2026 minimum wage in Poland, Germany and Spain by a quarter or more. In Italy the floor is
-  the CCNL Terziario: {", ".join(html.escape(r) for r in short["role"])} start below their level's minimum by
-  February 2027, so their pay and advertised range start at the CCNL. {q["ccnl_below"]} salaries are below it today.</p>
+  <h2><span class="no">5</span>Legal floors</h2>
+  <p>Every range clears the 2026 minimum wage by {pct(tight)} or more, and Spain's contact center agreement by
+  {pct(z["es_low"]["headroom"])}. In Italy the floor is the CCNL Terziario: {", ".join(html.escape(r) for r in short["role"])} start below their level's minimum by
+  February 2027, so their pay and advertised range start at the CCNL. {q["ccnl_below"]} salaries are below it today. The {z["ex_n"]}
+  executives' own agreement raises pay by {k(z["ex"].iloc[1]["cost"])} in 2027, more than their merit budget.</p>
 </section>
 </div>
 
@@ -144,7 +151,7 @@ i {{ font-style: normal; color: var(--soft); }}
 <ol>
 <li>Adopt one structure by grade; keep a family premium only with a documented, gender-neutral market reason.</li>
 <li>Close the gap to the minimum over two reviews, half at the first; publish the merit matrix (Article 6).</li>
-<li>Set Poland's positioning on purpose, and start every Italian role at its CCNL minimum.</li>
+<li>Set Poland's positioning on purpose, start every Italian role at its CCNL minimum, and write down whether the Sales minimum counts commission.</li>
 <li>Run a joint pay assessment for the {q["flag_plan"]} grades still at {pct(C.JPA_THRESHOLD)}+, unless an objective reason explains them.</li>
 </ol></div>
 
@@ -155,8 +162,8 @@ with none, the new minimum costs {m(prem["low"], 1)} a year; at the highest Euro
 <div class="cant"><b>What the data cannot say</b>
 <ul>
 <li>Market rates by job and level: Eurostat prices occupations, and means sit above medians.</li>
-<li>Total pay: the gaps here are base pay; bonuses and allowances are measured in the readiness kit.</li>
-<li>Whether the CCNL classification of each role holds: a labour lawyer should confirm it.</li>
+<li>What the benefits are worth: the payroll holds none, so total pay uses an illustrative plan.</li>
+<li>Whether each role's level in the Italian and Spanish agreements holds: a labour lawyer should confirm it.</li>
 </ul></div>
 
 <footer>Synthetic employees, real Eurostat market data; not legal or pay advice. Report, workbook, range builder and

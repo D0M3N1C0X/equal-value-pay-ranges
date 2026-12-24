@@ -33,12 +33,18 @@ professionals (OC2), managers are OC1, and so on. For each group and country:
 | Step | Rule | Source |
 |---|---|---|
 | Earnings | Mean annual gross earnings, enterprises with 10+ employees, NACE B–S excluding O, 2022, national currency | earn_ses22_28 |
-| Base pay | Earnings minus annual bonuses (indicator BNS) | earn_ses22_28 |
+| Base pay | Earnings minus annual bonuses (indicator BNS), with the extra monthly payments every salary includes put back: *base* = *earnings* − max(*bonuses* − *k*/12 × (*earnings* − *bonuses*), 0), *k* = 1 in Italy (thirteenth month), 2 in Spain (two *pagas extraordinarias*), 0 in Poland and Germany | earn_ses22_28 |
+| Total earnings | Earnings as published, bonuses included, for the comparison with total cash (section 13) | earn_ses22_28 |
 | To mid-2026 | × labour cost index 2025 / 2022 × (2025 / 2024)<sup>½</sup>: wages and salaries, NACE B–S | lc_lci_r2_a |
 | Large employers | × 1 + premium, where the premium is the median ratio of earnings in enterprises of 1,000+ to 10+ over OC1–OC4 in Germany, Spain and Poland | earn_ses22_32 |
 | Euro | Polish zloty ÷ 4.2568 | ECB, June 2026 average |
 
 Italy's 1,000+ earnings are confidential, so one premium applies to all four countries.
+
+Eurostat counts "13th or 14th-month payments" among annual bonuses. A salary in Italy or Spain is quoted for the year
+with them inside, as this company's are, so taking them all out would compare twelve months of market pay with
+thirteen or fourteen of salary. Italy's fourteenth month and Germany's customary thirteenth depend on the agreement or
+the employer: they stay out, so those two market levels lean low.
 
 ## 3. The grade index: the shape of the structure
 
@@ -80,7 +86,10 @@ grade D job. The shape comes from the company's own bands, with the family premi
 The range for a role in a country is its grade's range in local currency, rounded outwards (to €500 or
 PLN 1,000 a year, PLN 100 a month) so the published range always contains the real one. Poland shows
 monthly gross pay, the convention of its job market; the others annual. The text follows one pattern:
-"EUR 27,500 – 36,000 gross per year, full time".
+"EUR 29,500 – 39,000 gross per year, full time".
+
+After the range comes the package line (`model.package_text`): the target bonus and commission, the car allowance, and
+in Italy and Spain the collective agreement with the role's level, which their laws ask a job offer to name.
 
 ## 7. On another employer's payroll: the range builder
 
@@ -97,13 +106,20 @@ The browser tool in `web/` applies the same steps to any payroll, the reference 
 - **Spread, positions, costs and adverts** as in sections 4 to 6: costs are scaled back by the full-time share; pay
   above the maximum is counted, not cut.
 
+- **Total pay**, when the payroll has bonus, commission, allowances or benefits: the gaps and their parts as in
+  section 13, by grade and country.
+- **Collective agreement**, when the payroll has a minimum or a level. A minimum in the file wins; a level is looked up,
+  only if the user says so, in the CCNL Terziario, the CCNL Dirigenti Terziario and Spain's contact center agreement.
+  It gives who is paid below the minimum and what reaching it costs, and the advertised range starts no lower than the
+  highest minimum found in the role.
+
 `tests/js/check_engine.mjs` reruns six cases, the sample on both anchors and random variants with part-timers, a
 country outside the four and a category column, through `web/engine.js` and fails at the first difference.
 
 ## 8. Job advertisements in the local language
 
 The same range, as each job market writes it (`config.AD_LOCAL`): Italy quotes the RAL with a point between thousands
-("RAL 27.500 – 36.000 € lordi annui, tempo pieno"), Poland monthly gross in zloty with a space ("6 400 – 8 500 zł
+("RAL 29.500 – 39.000 € lordi annui, tempo pieno"), Poland monthly gross in zloty with a space ("6 400 – 8 500 zł
 brutto miesięcznie, pełny etat"), Germany and Spain annual gross with a point. One rule, applied by
 `own_ranges.local_text`, by the range builder's JavaScript (checked against it in CI), by a formula in the Job ads
 sheet and by the range finder, which also offers a sentence on how the range is set, in the same language.
@@ -122,8 +138,8 @@ Each grade is a category of workers of equal value, the unit of Article 9. For e
 | After two reviews | on pay after the second review (section 11) |
 | Reported | only where the grade has at least five women and five men; flagged at 5% or more either way (Article 10(1)) |
 
-Base pay is the part of pay the ranges govern. The Directive's gap is on total hourly pay, which the kit measures on
-the same people.
+Base pay is the part of pay the ranges govern. Section 13 adds the rest; the Directive's gap is on total hourly pay,
+which the kit measures on the same people.
 
 ## 10. Legal floors
 
@@ -133,6 +149,12 @@ the same people.
   `data/ccnl_map.csv`, a judgement with one reason per role; the level's monthly minimum (base pay, contingenza, EDR
   and other elements) × 14 is the floor, at the tranche in force on 30 June 2026 (November 2025) and at the latest in
   the table (February 2027). The table is controlli-cedolini's, copied at a pinned commit and checksum.
+- **Italy's executives** (L6, the country heads) are classified under the CCNL Dirigenti Terziario: one monthly minimum
+  × 14, €4,660 from January 2026, €4,920 from 2027, €5,140 from 2028. Its rises (€260 a month in 2027, €220 in 2028) go
+  on actual pay and an individual premium cannot absorb them, so each costs the rise × 14 for every executive.
+- **Spain**: each role is classified at a level of the national contact center agreement in `data/convenio_map.csv`,
+  again a judgement with a reason per role, and compared with the annual amounts of its 2026 table. Senior management
+  contracts (*alta dirección*) are outside the agreement; the country heads are placed at its top level as a check only.
 - Where the floor is above the grade's minimum, the role's **advertised range starts at the floor**, rounded down to
   the step; the grade's range is not changed. The workbook counts the Italian salaries below their role's floor and
   what lifting them past the new minimum to the floor adds.
@@ -160,9 +182,26 @@ the update to mid-2026 from none to a full year, the zloty ±5%, the merit budge
 catch-up at a quarter or all of the gap. It reports the cost to the minimum, the people below it, the pay above the
 maximum, the catch-up over two reviews and the grades still flagged after them (`reports/robustness.csv`).
 
+## 13. Total pay
+
+Pay in Article 3(1)(a) is base pay and every other consideration, in cash or in kind.
+
+| Part | Where it comes from |
+|---|---|
+| Bonus, commission, shift and car allowance | the kit's payroll extract for the same 3,443 people, copied at a pinned commit and checksum; as paid, divided by FTE to compare people |
+| Benefits | an illustrative plan by country (`config.BENEFITS`), because the payroll holds none: meals, health cover, pension. In Italy they follow the agreement: Fondo EST and Fon.Te, QuAS for Quadri, the executives' funds |
+| Target package by grade | base range × (1 + target bonus) + car allowance; benefits at the midpoint. Bonus targets are the kit's, by level; L3 to L6 are grades D to G in every family, so by grade it is the same rule |
+
+- **Gap in total pay**: 1 − women's mean ÷ men's mean, as in section 9. It splits exactly into the parts:
+  (men's mean of the part − women's mean of the part) ÷ men's mean total pay.
+- **After two reviews**: bonus and commission move with base pay; allowances and flat benefits do not.
+- **Total cash against the market**: base, bonus, commission and allowances over Eurostat's total earnings, grades A–E.
+- **Sales**: people below the minimum, and the cost of lifting them, with the range tested on base pay and on base pay
+  plus the 15% commission at target. The model uses the first; the second is a policy the client can choose.
+
 ## Two engines, one answer
 
-- The workbook holds no pasted results except the Python column of the Reconciliation sheet: 2,117
+- The workbook holds no pasted results except the Python column of the Reconciliation sheet: 2,935
   checks, from the Eurostat inputs to every advertised range and its text, the gender gaps by grade, the legal floors
   and the two reviews. A value matches within 1
   part in 10⁹.
@@ -179,9 +218,9 @@ maximum, the catch-up over two reviews and the grades still flagged after them (
 - **Sector.** Earnings cover NACE B–S excluding O, all industries together.
 - **Synthetic company.** Employees, salaries and current bands are synthetic. Their country pay
   levels were set without reference to the market, which is part of the case the report makes.
-- **Collective agreements.** Italy is checked against the CCNL Terziario on a classification of each role that a
-  labour lawyer should confirm; an Italian executive would fall under the CCNL Dirigenti, not modelled. Spain's
-  sector agreements are not modelled.
+- **Collective agreements.** Italy is checked against the CCNL Terziario and the CCNL Dirigenti Terziario, Spain against the
+  contact center agreement, on classifications that a labour lawyer should confirm. Another employer applies its own
+  agreements. The implementation plan does not net the executives' contractual rises against merit.
 - **Performance ratings** drive merit; they carry whatever bias the ratings carry. A real review tests the ratings
   by gender before using them.
-- **Base pay only.** Bonus, commission and allowances are outside the ranges; the kit covers them.
+- **Ranges are base pay.** Total pay is measured on top of them, on synthetic variable pay and illustrative benefits.

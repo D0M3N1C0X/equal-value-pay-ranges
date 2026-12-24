@@ -87,7 +87,8 @@ footer{margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); colo
   <h1>Pay range finder</h1>
   <p>The pay range to publish in a job advertisement, for every role in every entity, taken from the
      equal-value pay structure. Ranges are full-time base pay, rounded outwards so the published range
-     always contains the real one.</p>
+     always contains the real one. The local version adds the target bonus and commission, the car allowance and, in
+     Italy and Spain, the collective agreement.</p>
   <p class="own">Your own roles and payroll? The <a href="tool/">range builder</a> sets the ranges on them, in the
      browser, and shows who is paid below the minimum.</p>
 
@@ -159,7 +160,7 @@ function render() {
   $("sentence").textContent = `Pay: ${country.currency} ${fmt(lo)}–${fmt(hi)} gross per ${country.period} for a full-time role. ` +
     `The range is set by the role's grade in our gender-neutral job evaluation; the starting point depends on relevant experience.`;
   $("local").lang = country.lang;
-  $("local").textContent = `${r.local}. ${country.why}`;
+  $("local").textContent = `${r.local}. ${r.package ? r.package[0].toUpperCase() + r.package.slice(1) + ". " : ""}${country.why}`;
   $("copied").textContent = "";
   // position encoding, not length: the axis starts just below grade A's minimum
   const grades = DATA.grades[c], top = Math.max(...grades.map((g) => g.max)), base = grades[0].min * 0.9;

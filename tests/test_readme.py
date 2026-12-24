@@ -37,6 +37,14 @@ def test_readme_quotes_current_figures(out, tmp_path):
         f"In Italy {len(q['ccnl_short'])} roles start below the CCNL Terziario minimum "
         f"({len(q['ccnl_short_latest'])} by 2027)",
     ]
+    z = B.total_facts(out)
+    it_g = z["gaps"].set_index(["country", "grade"]).loc[("IT", "G")]
+    expected += [
+        f"Total pay is {B.pct(z['on_top'])} more than base pay",
+        f"from {z['flag_base']} in base pay to {z['flag_total']} in total pay",
+        f"Milan's executives from {B.pct(it_g['base'], 1)} to {B.pct(it_g['total'], 1)}",
+        f"{z['below_base']} people are below it on base pay, {z['below_with']} once the target commission",
+    ]
     missing = [e for e in expected if e not in README]
     assert not missing, f"README is out of date: {missing}"
     assert f"{n_checks:,}\n  checks" in METHOD or f"{n_checks:,} checks" in METHOD, "docs/method.md quotes a stale count"

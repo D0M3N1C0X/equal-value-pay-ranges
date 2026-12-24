@@ -7,6 +7,7 @@ build_workbook.py, written with the same order of operations so the two agree.
     grade_index() the current progression between grades, with the family premiums averaged out
     structure()   one range per grade per country: market level x grade index, then the spread
     positions()   every employee against the new range: compa-ratio, status, cost to minimum
+    total_pay.py  bonus, commission, allowances and benefits on top of the ranges; executives
     ads()         the range to publish in a job advertisement (Article 5), per role and country
 """
 import hashlib
@@ -17,12 +18,13 @@ import pandas as pd
 
 import config as C
 import eurostat
+import total_pay
 from own_ranges import local_text
 
 
 def verify_sources() -> None:
     for path, digest in ((C.SOURCE_EMPLOYEES, C.SOURCE_SHA256), (C.SOURCE_EVALUATION, C.EVALUATION_SHA256),
-                         (C.CCNL_TERZIARIO, C.CCNL_SHA256)):
+                         (C.CCNL_TERZIARIO, C.CCNL_SHA256), (C.PAYROLL_EXTRACT, C.EXTRACT_SHA256)):
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise SystemExit(f"{path} does not match the pinned checksum")
 
@@ -90,11 +92,15 @@ def market(r: pd.DataFrame | None = None) -> pd.DataFrame:
     for c in C.ENTITIES:
         for o in occupations:
             cell = e[(e["geo"] == c) & (e["isco08"] == o)].iloc[0]
-            base = cell["ERN"] - cell["BNS"]
+            # the regular payments, plus the extra monthly ones Eurostat counts as bonuses (config.EXTRA_PAYMENTS)
+            extra = C.EXTRA_PAYMENTS[c]
+            regular = cell["ERN"] - cell["BNS"]
+            base = cell["ERN"] - max(cell["BNS"] - extra / 12 * regular, 0.0)
             local = base * idx.loc[c, "aging"] * p
             fx = C.EUR_PLN if C.CURRENCY[c] == "PLN" else 1.0
-            rows.append({"country": c, "isco08": o, "ern": cell["ERN"], "bns": cell["BNS"], "base": base,
-                         "aging": idx.loc[c, "aging"], "premium": p, "local": local, "fx": fx, "eur": local / fx})
+            rows.append({"country": c, "isco08": o, "ern": cell["ERN"], "bns": cell["BNS"], "extra": extra, "base": base,
+                         "aging": idx.loc[c, "aging"], "premium": p, "local": local, "fx": fx, "eur": local / fx,
+                         "total_eur": cell["ERN"] * idx.loc[c, "aging"] * p / fx})
     return pd.DataFrame(rows)
 
 
@@ -352,36 +358,63 @@ def statutory_floors(st: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def executive_minimum(date: str) -> float:
+    """The executives' monthly minimum in force on a date (CCNL Dirigenti Terziario)."""
+    t = pd.read_csv(C.CCNL_DIRIGENTI)
+    return float(t[t["from"] <= date].iloc[-1]["monthly_minimum"])
+
+
+def ccnl_minimums() -> pd.DataFrame:
+    """Monthly minimum by level, the executives' agreement included: in force on the snapshot, and the latest."""
+    t = pd.read_csv(C.CCNL_TERZIARIO, dtype={"livello": str})
+    t = t.rename(columns={"livello": "level", C.CCNL_TRANCHE: "now", C.CCNL_TRANCHE_LATEST: "latest"})
+    top = pd.DataFrame([{"level": C.EXECUTIVE, "now": executive_minimum(C.EXECUTIVE_DATES[0]),
+                         "latest": executive_minimum(C.EXECUTIVE_DATES[1])}])
+    return pd.concat([top, t[["level", "now", "latest"]]], ignore_index=True)
+
+
 def ccnl_floors(r: pd.DataFrame, st: pd.DataFrame) -> pd.DataFrame:
-    """Italy: every role's range minimum against the CCNL Terziario minimum of the level it would be classified at
+    """Italy: every role's range minimum against the minimum of the level it would be classified at
     (data/ccnl_map.csv, a judgement), now and at the latest tranche."""
     verify_sources()
-    table = pd.read_csv(C.CCNL_TERZIARIO, dtype={"livello": str}).set_index("livello")
+    table = ccnl_minimums().set_index("level")
     cmap = pd.read_csv(C.CCNL_MAP, dtype={"ccnl_level": str})
     x = r[["role", "department", "job_level", "grade"]].merge(cmap, on=["department", "job_level"],
                                                                validate="one_to_one")
     it = st[st["country"] == "IT"].set_index("grade")
     x["range_min"] = x["grade"].map(it["min"])
-    x["ccnl_monthly"] = x["ccnl_level"].map(table[C.CCNL_TRANCHE])
+    x["ccnl_monthly"] = x["ccnl_level"].map(table["now"])
     x["ccnl_annual"] = x["ccnl_monthly"] * C.CCNL_PAYMENTS
-    x["ccnl_annual_latest"] = x["ccnl_level"].map(table[C.CCNL_TRANCHE_LATEST]) * C.CCNL_PAYMENTS
+    x["ccnl_annual_latest"] = x["ccnl_level"].map(table["latest"]) * C.CCNL_PAYMENTS
     x["headroom"] = x["range_min"] / x["ccnl_annual"] - 1
     x["headroom_latest"] = x["range_min"] / x["ccnl_annual_latest"] - 1
     return x[["role", "department", "job_level", "grade", "ccnl_level", "range_min", "ccnl_monthly", "ccnl_annual",
               "ccnl_annual_latest", "headroom", "headroom_latest"]]
 
 
-def ccnl_people(p: pd.DataFrame, cc: pd.DataFrame) -> pd.DataFrame:
-    """Italian employees against the CCNL minimum of their role's level: who is paid below it today, and what the
+def convenio_floors(r: pd.DataFrame, st: pd.DataFrame) -> pd.DataFrame:
+    """Spain: the same check against the contact center agreement's 2026 table (data/convenio_map.csv)."""
+    table = pd.read_csv(C.CONVENIO).set_index("level")["annual_2026"]
+    x = r[["role", "department", "job_level", "grade"]].merge(pd.read_csv(C.CONVENIO_MAP), on=["department", "job_level"],
+                                                               validate="one_to_one")
+    es = st[st["country"] == "ES"].set_index("grade")
+    x["range_min"] = x["grade"].map(es["min"])
+    x["convenio_annual"] = x["convenio_level"].map(table)
+    x["headroom"] = x["range_min"] / x["convenio_annual"] - 1
+    return x[["role", "department", "job_level", "grade", "convenio_level", "range_min", "convenio_annual", "headroom"]]
+
+
+def people_against_floor(p: pd.DataFrame, floors: pd.DataFrame, country: str, column: str) -> pd.DataFrame:
+    """A country's employees against the agreement's minimum for their role: who is paid below it today, and what the
     agreement adds to the cost of the new structure where its minimum sits above the range minimum."""
-    it = p[p["country"] == "IT"].merge(cc[["department", "job_level", "ccnl_annual"]], on=["department", "job_level"],
-                                       validate="many_to_one")
-    it["below_ccnl"] = it["salary"] < it["ccnl_annual"]
-    it["extra_to_ccnl"] = (it["ccnl_annual"] - np.maximum(it["salary"], it["min"])).clip(lower=0) * it["fte"]
-    g = it.groupby(["department", "job_level"]).agg(below_ccnl=("below_ccnl", "sum"),
-                                                    extra_to_ccnl=("extra_to_ccnl", "sum")).reset_index()
-    return cc[["role", "department", "job_level"]].merge(g, on=["department", "job_level"], how="left").fillna(
-        {"below_ccnl": 0, "extra_to_ccnl": 0.0})
+    x = p[p["country"] == country].merge(floors[["department", "job_level", column]], on=["department", "job_level"],
+                                         validate="many_to_one")
+    x["below_floor"] = x["salary"] < x[column]
+    x["extra_to_floor"] = (x[column] - np.maximum(x["salary"], x["min"])).clip(lower=0) * x["fte"]
+    g = x.groupby(["department", "job_level"]).agg(below_floor=("below_floor", "sum"),
+                                                   extra_to_floor=("extra_to_floor", "sum")).reset_index()
+    return floors[["role", "department", "job_level"]].merge(g, on=["department", "job_level"], how="left").fillna(
+        {"below_floor": 0, "extra_to_floor": 0.0})
 
 
 # ---- Job advertisements -------------------------------------------------------------------------
@@ -390,17 +423,38 @@ def round_out(lo: float, hi: float, step: float) -> tuple[float, float]:
     return math.floor(lo / step) * step, math.ceil(hi / step) * step
 
 
-def ads(r: pd.DataFrame, st: pd.DataFrame, cc: pd.DataFrame | None = None) -> pd.DataFrame:
-    """The range to publish for every role and country: the grade's range rounded outwards. In Italy it never starts
-    below the CCNL minimum of the role's level (`floor`): an advertised range has to be payable."""
+def package_text(country: str, department: str, grade: str, level: object) -> str:
+    """What the advert says after the range: target bonus and commission, car allowance, collective agreement."""
+    t, parts = C.AD_PACKAGE[country], []
+    if C.BONUS_TARGET[grade]:
+        parts.append(t["bonus"].format(p=f"{C.BONUS_TARGET[grade] * 100:.0f}"))
+    if department == C.COMMISSION_FAMILY:
+        parts.append(t["commission"].format(p=f"{C.COMMISSION_TARGET * 100:.0f}"))
+    if grade in C.CAR_GRADES:
+        n = C.CAR_ALLOWANCE[country]
+        if C.AD_PERIOD[country] == "month":
+            n = round(n * C.EUR_PLN / 12, -1)
+        parts.append(t["car"].format(n=f"{n:,.0f}".replace(",", C.AD_LOCAL[country]["sep"])))
+    if level == C.EXECUTIVE:
+        parts.append(t["executive"])
+    elif t["agreement"]:
+        parts.append(t["agreement"].format(l=level))
+    return "; ".join(parts)
+
+
+def ads(r: pd.DataFrame, st: pd.DataFrame, cc: pd.DataFrame, es: pd.DataFrame) -> pd.DataFrame:
+    """The range to publish for every role and country: the grade's range rounded outwards. In Italy and Spain it
+    never starts below the agreement's minimum for the role's level (`floor`): an advertised range has to be payable."""
     rows = []
     s = st.set_index(["country", "grade"])
-    floor_it = {} if cc is None else cc.set_index("role")["ccnl_annual"].to_dict()
+    floors = {"IT": cc.set_index("role")["ccnl_annual"].to_dict(), "ES": es.set_index("role")["convenio_annual"].to_dict()}
+    levels = {"IT": cc.set_index("role")["ccnl_level"].to_dict(), "ES": es.set_index("role")["convenio_level"].to_dict()}
     for role in r.itertuples(index=False):
         for c in C.ENTITIES:
             x = s.loc[(c, role.grade)]
             cur = C.CURRENCY[c]
-            floor = floor_it.get(role.role, 0.0) if c == "IT" else 0.0
+            floor = floors.get(c, {}).get(role.role, 0.0)
+            level = levels.get(c, {}).get(role.role, "")
             lo_local = max(x["min_local"], floor)
             a_lo, a_hi = round_out(lo_local, x["max_local"], C.AD_STEP[cur])
             m_lo, m_hi = round_out(lo_local / 12, x["max_local"] / 12, C.AD_MONTHLY_STEP)
@@ -408,9 +462,11 @@ def ads(r: pd.DataFrame, st: pd.DataFrame, cc: pd.DataFrame | None = None) -> pd
             lo, hi = (m_lo, m_hi) if monthly else (a_lo, a_hi)
             rows.append({"role": role.role, "department": role.department, "job_level": role.job_level,
                          "grade": role.grade, "country": c, "currency": cur, "period": C.AD_PERIOD[c], "floor": floor,
+                         "agreement_level": str(level),
                          "annual_min": a_lo, "annual_max": a_hi, "monthly_min": m_lo, "monthly_max": m_hi,
                          "text": f"{cur} {lo:,.0f} – {hi:,.0f} gross per {C.AD_PERIOD[c]}, full time",
-                         "text_local": local_text(c, lo, hi)})
+                         "text_local": local_text(c, lo, hi),
+                         "package_local": package_text(c, role.department, role.grade, level)})
     return pd.DataFrame(rows)
 
 
@@ -432,10 +488,16 @@ def run(subset: pd.DataFrame | None = None) -> dict:
     gi = grade_index(bands)
     st = structure(e, gi)
     p = positions(e, st, idx)
-    cc = ccnl_floors(r, st)
+    cc, es = ccnl_floors(r, st), convenio_floors(r, st)
+    plan = implementation(p, idx)
+    pay = total_pay.people(p, plan, cc, mk)
     return {"roles": r, "market": mk, "lci": idx, "premium_table": premium_table(), "premium": premium(),
             "employees": e, "bands": bands, "grade_index": gi, "raw_index": raw_grade_index(bands), "structure": st, "positions": p,
             "summary": summary(p), "family": by_family(p), "gaps": gap_by_grade(p), "family_premium": family_premium(bands),
-            "ads": ads(r, st, cc), "statutory": statutory_floors(st), "ccnl": cc,
-            "ccnl_people": ccnl_people(p, cc), "plan": (plan := implementation(p, idx)),
+            "ads": ads(r, st, cc, es), "statutory": statutory_floors(st), "ccnl": cc,
+            "ccnl_people": people_against_floor(p, cc, "IT", "ccnl_annual"), "convenio": es,
+            "convenio_people": people_against_floor(p, es, "ES", "convenio_annual"), "plan": plan,
+            "pay": pay, "package": total_pay.package(st), "pay_gaps": total_pay.gaps(pay),
+            "pay_summary": total_pay.summary(pay), "sales": total_pay.sales(pay),
+            "executives": total_pay.executives(pay),
             "plan_summary": implementation_summary(plan), "gaps_plan": gaps_after_plan(plan)}

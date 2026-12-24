@@ -22,6 +22,21 @@ export function gradeOfCategory(label, cfg) {
 
 export const gradesFromGrid = (grid, cfg) => new Map(grid.map((g) => [g.role, gradeFor(points(g, cfg), cfg)]));
 
+const ALIASES = { QUADRO: "QUADRI", Q: "QUADRI", DIRIGENTI: "DIRIGENTE" };
+// "Livello 4", "4" or "nivel 4" -> "4"; "Quadro" -> "QUADRI"
+export function agreementLevel(label) {
+  let s = String(label ?? "").trim().toUpperCase();
+  for (const p of ["LIVELLO", "LEVEL", "NIVEL", "LIV", "GRUPO"]) {
+    if (s.startsWith(p)) { s = s.slice(p.length).replace(/^[ .:-]+|[ .:-]+$/g, ""); break; }
+  }
+  return ALIASES[s] ?? s;
+}
+// The agreement's minimum for a full-time year: the payroll's own figure first, then the country's table.
+export function floorOf(w, cfg) {
+  if (w.agreement_min > 0) return w.agreement_min;
+  return cfg.agreements?.[w.country]?.[agreementLevel(w.agreement_level)] ?? null;
+}
+
 const sorted = (xs) => [...new Set(xs)].sort();
 
 export function structure(workers, anchor, cfg) {
@@ -47,12 +62,13 @@ export function structure(workers, anchor, cfg) {
   return out;
 }
 
-export function place(workers, st) {
+export function place(workers, st, cfg) {
   return workers.map((w) => {
-    const r = st[w.country][w.grade], pay = w.base_pay / w.fte;
+    const r = st[w.country][w.grade], pay = w.base_pay / w.fte, floor = floorOf(w, cfg);
     const status = pay < r.min ? "below" : pay > r.max ? "above" : "within";
     return { worker_id: w.worker_id, status, compa: pay / r.mid,
-      to_min: Math.max(r.min - pay, 0) * w.fte, above_max: Math.max(pay - r.max, 0) * w.fte };
+      to_min: Math.max(r.min - pay, 0) * w.fte, above_max: Math.max(pay - r.max, 0) * w.fte,
+      floor, to_floor: Math.max((floor ?? 0) - pay, 0) * w.fte };
   });
 }
 
@@ -76,6 +92,38 @@ export function summary(workers, placed) {
   return out;
 }
 
+// Who has an agreement minimum, who is paid below it, and what lifting them to it costs
+export function agreementCheck(workers, placed) {
+  const out = {};
+  for (const c of sorted(workers.map((w) => w.country))) {
+    const ps = placed.filter((p, i) => workers[i].country === c && p.floor !== null);
+    out[c] = { checked: ps.length, below: ps.filter((p) => p.to_floor > 0).length, to_floor: ps.reduce((s, p) => s + p.to_floor, 0) };
+  }
+  return out;
+}
+
+// The women's gap by grade in base pay and in total pay, and what each part of pay adds to it
+export function totalPay(workers, cfg) {
+  const out = {}, all = ["base", ...cfg.parts];
+  const amount = (w, k) => (k === "base" ? w.base_pay : w[k] || 0);
+  const mean = (xs, k) => xs.reduce((s, w) => s + amount(w, k) / w.fte, 0) / xs.length;
+  const each = (f, keys) => Object.fromEntries(keys.map((k) => [k, f(k)]));
+  for (const c of sorted(workers.map((w) => w.country))) {
+    const here = workers.filter((w) => w.country === c), grades = {};
+    for (const g of letters(cfg)) {
+      const [f, m] = ["F", "M"].map((x) => here.filter((w) => w.grade === g && w.gender === x));
+      if (f.length < cfg.min_cell || m.length < cfg.min_cell) continue;
+      const top = all.reduce((s, k) => s + mean(m, k), 0);
+      const adds = each((k) => (mean(m, k) - mean(f, k)) / top, all);
+      grades[g] = { women: f.length, men: m.length, base_gap: 1 - mean(f, "base") / mean(m, "base"),
+        total_gap: Object.values(adds).reduce((s, x) => s + x, 0), adds };
+    }
+    const sum = (k) => here.reduce((s, w) => s + amount(w, k), 0);
+    out[c] = { base: sum("base"), parts: each(sum, cfg.parts), grades };
+  }
+  return out;
+}
+
 export const roundOut = (lo, hi, step) => [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 
 // The advertised range as the country's job market writes it (config.AD_LOCAL); null for other countries.
@@ -94,17 +142,27 @@ export function adverts(workers, st, cfg) {
     const roles = sorted(workers.filter((w) => w.country === c).map((w) => `${w.role}\u0000${w.grade}`));
     for (const key of roles) {
       const [role, g] = key.split("\u0000"), r = st[c][g];
+      const people = workers.filter((w) => w.country === c && w.role === role && w.grade === g);
+      const floors = people.map((w) => floorOf(w, cfg)).filter((x) => x !== null);
+      const lo = Math.max(r.min, ...floors), hi = Math.max(r.max, lo);
+      const table = cfg.agreements?.[c] || {};
+      const levels = sorted(people.map((w) => agreementLevel(w.agreement_level)).filter((n) => Object.hasOwn(table, n)));
+      const wording = cfg.ad_agreement?.[c];
+      const agreement = levels.length !== 1 ? null : levels[0] === "DIRIGENTE" ? wording.executive
+        : wording.agreement.replace("{l}", levels[0][0] + levels[0].slice(1).toLowerCase());
       const period = cfg.ad_period[c] || "year";
-      const annual = roundOut(r.min, r.max, cfg.ad_step[cur] || cfg.ad_step.EUR);
-      const monthly = roundOut(r.min / 12, r.max / 12, cfg.ad_monthly_step);
+      const annual = roundOut(lo, hi, cfg.ad_step[cur] || cfg.ad_step.EUR);
+      const monthly = roundOut(lo / 12, hi / 12, cfg.ad_monthly_step);
       rows.push({ country: c, role, grade: g, currency: cur, period, annual, monthly,
+        floor: floors.length ? Math.max(...floors) : null, agreement,
         local: localText(c, ...(period === "month" ? monthly : annual), cfg) });
     }
   }
   return rows;
 }
 
-// workers: worker_id, country, role, gender (F, M or other), base_pay, fte and optionally category
+// workers: worker_id, country, role, gender (F, M or other), base_pay, fte and optionally category, the parts of pay
+// (cfg.parts), agreement_level and agreement_min. Levels are looked up only in the tables cfg.agreements holds.
 export function run(workers, grid, anchor, cfg) {
   const grades = grid ? gradesFromGrid(grid, cfg) : null;
   const graded = [];
@@ -114,8 +172,9 @@ export function run(workers, grid, anchor, cfg) {
     if (g === null || !(w.base_pay > 0) || !(w.fte > 0)) { unplaced += 1; continue; }
     graded.push({ ...w, grade: g });
   }
-  const st = structure(graded, anchor, cfg), placed = place(graded, st);
-  return { structure: st, placed, summary: summary(graded, placed), adverts: adverts(graded, st, cfg), unplaced, graded };
+  const st = structure(graded, anchor, cfg), placed = place(graded, st, cfg);
+  return { structure: st, placed, summary: summary(graded, placed), adverts: adverts(graded, st, cfg),
+    agreement: agreementCheck(graded, placed), pay: totalPay(graded, cfg), unplaced, graded };
 }
 
 const SEX = { F: ["f", "w", "female", "woman", "women", "donna", "femmina", "k", "kobieta", "frau", "weiblich", "mujer"],

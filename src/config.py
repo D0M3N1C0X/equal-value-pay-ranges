@@ -32,6 +32,16 @@ CCNL_REPO = "https://github.com/D0M3N1C0X/controlli-cedolini"
 CCNL_COMMIT = "93d3b00"
 CCNL_SHA256 = "8ee52ec44586e519f530e7b73d6985b836647fa0bbfcec30992d30c1de1818b0"
 CCNL_MAP = DATA / "ccnl_map.csv"
+# The agreement for Italian executives in the same sector (Confcommercio-Manageritalia), renewed on 5 November 2025:
+# one minimum, no levels. And Spain's national contact center agreement, the one the Barcelona entity applies.
+CCNL_DIRIGENTI = DATA / "source" / "ccnl_dirigenti_terziario.csv"
+CONVENIO = DATA / "source" / "convenio_contact_center.csv"
+CONVENIO_MAP = DATA / "convenio_map.csv"
+
+# Bonus, commission and allowances of the same people: the kit's payroll extract, same file, pinned by checksum.
+PAYROLL_EXTRACT = DATA / "source" / "payroll_extract.csv"
+EXTRACT_COMMIT = "3e37237"
+EXTRACT_SHA256 = "647531fa917a4f746f674e2313533d4b6528570de3eae5a7d821c7db297b6a93"
 
 SNAPSHOT = date(2026, 6, 30)          # workers on the payroll that day, as in the kit
 ENTITIES = {"IT": "IT · Milan", "PL": "PL · Kraków", "DE": "DE · Munich", "ES": "ES · Barcelona"}
@@ -47,7 +57,8 @@ REFERENCE_GRADE = "D"
 
 # ---- Market: Eurostat Structure of Earnings Survey 2022 ------------------------------------------
 # Mean annual gross earnings by occupation (ISCO-08 major group), enterprises with 10+ employees,
-# NACE B-S excluding O (earn_ses22_28). Base pay = earnings minus annual bonuses (indicator BNS).
+# NACE B-S excluding O (earn_ses22_28). Base pay = earnings minus annual bonuses (indicator BNS), after giving
+# back the extra monthly payments (EXTRA_PAYMENTS below) that Eurostat counts among the bonuses.
 # Values in national currency, so Poland is priced in zloty.
 MARKET_TABLE = "earn_ses22_28"
 SIZE_TABLE = "earn_ses22_32"          # same, by enterprise size class
@@ -59,6 +70,12 @@ INDEX_LATEST = 2025
 # the median ratio of 1,000+ to 10+ earnings over these occupations, applies to all four.
 PREMIUM_COUNTRIES = ["DE", "ES", "PL"]
 PREMIUM_OCCUPATIONS = ["OC1", "OC2", "OC3", "OC4"]
+# Eurostat's bonuses hold every payment not made in each pay period, "13th or 14th-month payments" included. In Italy
+# and Spain those are base pay: a salary there is quoted for the year with them inside, as this company's are. Taken
+# back into base pay: Italy's thirteenth month (every national agreement has it), Spain's two pagas extraordinarias
+# (Estatuto de los Trabajadores, art. 31). Italy's fourteenth and Germany's customary thirteenth depend on the
+# agreement or the employer and stay in the bonuses, so those two levels lean low.
+EXTRA_PAYMENTS = {"IT": 1, "PL": 0, "DE": 0, "ES": 2}
 # From 2025 to the snapshot: half a year at each country's 2024-2025 growth. Illustrative.
 UPDATE_YEARS = 0.5
 
@@ -90,6 +107,11 @@ STATUTORY_MINIMUM = {
 CCNL_PAYMENTS = 14
 CCNL_TRANCHE = "minimo_2025_11"
 CCNL_TRANCHE_LATEST = "minimo_2027_02"
+# In data/ccnl_map.csv, the level that means the executives' agreement; its minimum on the snapshot and at each review.
+EXECUTIVE = "Dirigente"
+EXECUTIVE_DATES = ["2026-01-01", "2027-01-01", "2028-01-01"]
+AGREEMENTS = {"IT": "CCNL Terziario (Confcommercio)", "ES": "Convenio estatal de contact center"}
+EXECUTIVE_AGREEMENT = "CCNL Dirigenti Terziario (Confcommercio-Manageritalia)"
 
 # ---- Implementation: two pay reviews (illustrative policy; the client sets every number) ---------------------
 # Ranges move with each country's 2025 labour cost growth at every review. The merit budget is a share of payroll per
@@ -119,6 +141,36 @@ ON_COST = {"IT": 0.2381 + 0.0600 + 1 / 13.5,
 JPA_THRESHOLD = 0.05
 MIN_CELL = 5
 
+# ---- Total pay: what the ranges leave out -------------------------------------------------------------------
+# Pay in Article 3(1)(a) is base pay and every other consideration, in cash or in kind. The company's rules, as
+# pay-transparency-readiness-kit applies them to the same people: a target bonus by level, a sales commission, a car
+# allowance for the two top levels. Levels L3 to L6 are grades D to G, so the bonus already follows the grade.
+BONUS_TARGET = {"A": 0.0, "B": 0.0, "C": 0.0, "D": 0.05, "E": 0.08, "F": 0.12, "G": 0.20}
+COMMISSION_TARGET = 0.15              # of base pay at an average territory, Sales only
+COMMISSION_FAMILY = "Sales"
+CAR_ALLOWANCE = {"IT": 6000, "PL": 4200, "DE": 7200, "ES": 5400}   # EUR a year
+CAR_GRADES = ["F", "G"]
+COMPONENTS = ["bonus", "commission", "shift_allowance", "car_allowance"]
+# Benefits in kind, a full-time year in euro: the payroll extract has none, so this is an illustrative plan, the same
+# for everyone in a country, set at a legal or agreement amount where there is one (sources in docs/verification.md).
+# flat = euro a year; pension = employer contribution as a share of base pay.
+WORKING_DAYS = 220
+BENEFITS = {
+    "IT": {"meals": 10 * WORKING_DAYS, "health": 13 * 12, "pension": 0.0155},     # Fondo EST and Fon.Te
+    "PL": {"meals": 0, "health": 1200 / EUR_PLN, "pension": 0.015},               # PPK
+    "DE": {"meals": 50 * 12, "health": 0, "pension": 0.02},                       # EUR 50 a month in kind
+    "ES": {"meals": 11 * WORKING_DAYS, "health": 500, "pension": 0.0},
+}
+QUADRI_HEALTH = 390                   # QuAS instead of Fondo EST
+# Italian executives: what the employer pays into the agreement's own funds, instead of Fondo EST and Fon.Te.
+EXECUTIVE_FUNDS = {
+    "Mario Negri (pension)": round(59_224.54 * (0.1286 + 0.0252), 2),
+    "Antonio Pastore (insurance)": 4_856.45,
+    "Fasdac (health)": round(45_940 * 0.0529, 2),
+    "CFMT (training)": 308.00,
+    "Welfare credit": 1_500.00,
+}
+
 # ---- Job advertisements (Article 5) ------------------------------------------------------------------
 AD_STEP = {"EUR": 500, "PLN": 1000}   # annual ranges rounded outwards to this step
 AD_MONTHLY_STEP = 100                 # Poland advertises monthly gross pay, rounded outwards
@@ -139,4 +191,19 @@ AD_LOCAL = {
     "ES": {"lang": "es", "prefix": "", "sep": ".", "suffix": " € brutos anuales, jornada completa",
            "why": "La banda depende del grado del puesto en nuestra valoración de puestos, neutra en cuanto al "
                   "género; el punto de partida depende de la experiencia relevante."},
+}
+# What the advert adds after the range, in the same language: the variable pay at target, the car allowance, and the
+# collective agreement with the role's level, which Italy (D.Lgs. 96/2026, art. 5) and Spain (Ley 3/2023, art. 5 g)
+# ask for. {p} is a percentage, {n} an amount, {l} a level.
+AD_PACKAGE = {
+    "IT": {"bonus": "premio obiettivo {p}%", "commission": "provvigioni a obiettivo {p}%",
+           "car": "indennità auto {n} € l'anno", "agreement": "CCNL Terziario Confcommercio, livello {l}",
+           "executive": "CCNL Dirigenti Terziario"},
+    "PL": {"bonus": "premia docelowa {p}%", "commission": "prowizja docelowa {p}%",
+           "car": "dodatek samochodowy {n} zł miesięcznie", "agreement": "", "executive": ""},
+    "DE": {"bonus": "Zielbonus {p} %", "commission": "Zielprovision {p} %",
+           "car": "Kfz-Zulage {n} € im Jahr", "agreement": "", "executive": ""},
+    "ES": {"bonus": "bonus objetivo {p} %", "commission": "comisión objetivo {p} %",
+           "car": "complemento de coche {n} € al año", "agreement": "Convenio estatal de contact center, nivel {l}",
+           "executive": ""},
 }

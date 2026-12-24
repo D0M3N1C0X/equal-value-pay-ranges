@@ -22,6 +22,17 @@
   .track { position: relative; height: 12px; background: var(--line-soft); border-radius: 6px; min-width: 120px; }
   .fill { position: absolute; top: 0; height: 12px; border-radius: 6px; background: var(--accent); }
   td.copia button { white-space: nowrap; }
+  .extra { grid-column: 1 / -1; border-top: 1px solid var(--line-soft); margin-top: 6px; }
+  .extra summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  .extra summary::before { content: "+"; width: 22px; color: var(--accent); font-size: 20px; }
+  .extra[open] summary::before { content: "–"; }
+  .extra .note { margin: 0 0 10px; }
+  td.oltre { color: var(--bad); font-weight: 700; }
+  .da { color: var(--muted); }
+  #tab-totale th { white-space: normal; vertical-align: bottom; }
+  #tab-totale th, #tab-totale td { padding-left: 8px; padding-right: 8px; }
+  td.du { white-space: nowrap; }
+  .s-kpis .v { font-size: clamp(20px, 5.4vw, 27px); white-space: nowrap; }
   /* the step bar shared by the three pay transparency projects */
   .ptp{margin:0 0 24px;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
   .ptp-h{margin:0 0 8px;color:#6e6e73;font-size:13px}
@@ -98,6 +109,7 @@
       <div class="s-field" id="campo-ore"><label for="ore" data-i18n="ore">Full-time weekly hours</label>
         <input type="number" id="ore" value="40" min="1" max="60" step="0.5"><small data-i18n="oreSub">Turns weekly hours into a full-time share.</small></div>
     </div>
+    <div class="scelta" id="campo-tabelle"><label><input type="checkbox" id="tabelle"><span><span data-i18n="tabelle"></span><small data-i18n="tabelleSub"></small></span></label></div>
     <h3 style="margin:22px 0 0;font-size:17px" data-i18n="ancora">Where the midpoints come from</h3>
     <div class="scelta" role="radiogroup">
       <label><input type="radio" name="ancora" value="own" checked><span><span data-i18n="ancoraOwn">Your own pay</span><small data-i18n="ancoraOwnSub">The average full-time pay of each grade in each country, at least 8% above the grade below: the structure your payroll already implies, with the family premiums averaged out.</small></span></label>
@@ -122,6 +134,14 @@
       <div class="s-filters" style="margin-top:16px">
         <button type="button" class="s-btn is-small" id="scarica" data-i18n="scarica">Download in Excel</button>
       </div>
+    </section>
+
+    <section class="s-card" id="sez-totale" aria-labelledby="h-totale">
+      <h2 id="h-totale" data-i18n="totale">What total pay adds to the gap</h2>
+      <p class="s-sub" id="totale-sub"></p>
+      <p id="totale-esito"></p>
+      <div class="s-table-wrap"><table class="s-table" id="tab-totale"></table></div>
+      <p class="note" data-i18n="totaleNota">Above zero favours men. The columns on the right add up to the gap in total pay: what each part of pay contributes.</p>
     </section>
 
     <section class="s-card" aria-labelledby="h-annunci">

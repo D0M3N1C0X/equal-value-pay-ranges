@@ -18,7 +18,7 @@ def site_data(o: dict) -> dict:
     for t in a.itertuples(index=False):
         ranges.setdefault(t.role, {})[t.country] = {
             "annual_min": int(t.annual_min), "annual_max": int(t.annual_max),
-            "monthly_min": int(t.monthly_min), "monthly_max": int(t.monthly_max), "local": t.text_local}
+            "monthly_min": int(t.monthly_min), "monthly_max": int(t.monthly_max), "local": t.text_local, "package": t.package_local}
     return {
         "countries": [{"code": c, "name": C.ENTITIES[c], "currency": C.CURRENCY[c], "period": C.AD_PERIOD[c],
                        "lang": C.AD_LOCAL[c]["lang"], "why": C.AD_LOCAL[c]["why"]} for c in C.ENTITIES],
@@ -49,9 +49,11 @@ def write_tableau(o: dict) -> None:
        "market", "min", "mid", "max", "compa_current", "compa_new", "penetration", "status", "to_min",
        "above_max"]].round(4).to_csv(C.TABLEAU / "positions.csv", index=False)
     mk = o["market"]
-    mk[["country", "isco08", "ern", "bns", "base", "aging", "premium", "local", "eur"]].round(4).to_csv(
+    mk[["country", "isco08", "ern", "bns", "extra", "base", "aging", "premium", "local", "eur", "total_eur"]].round(4).to_csv(
         C.TABLEAU / "market.csv", index=False)
-    o["ads"].drop(columns=["text", "text_local"]).to_csv(C.TABLEAU / "job_ads.csv", index=False)
+    o["pay_gaps"].round(6).replace(0.0, 0.0).to_csv(C.TABLEAU / "total_pay_gaps.csv", index=False)
+    o["package"].round(4).to_csv(C.TABLEAU / "package.csv", index=False)
+    o["ads"].drop(columns=["text", "text_local", "package_local"]).to_csv(C.TABLEAU / "job_ads.csv", index=False)
 
 
 def main() -> None:

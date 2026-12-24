@@ -30,7 +30,7 @@ v.cases.forEach((c, n) => {
     rows.forEach((w) => { w.category = `Cat ${grade.get(w.role)}`; });
   }
   const r = run(rows, c.grid ? v.grid : null, c.anchor, v.cfg);
-  same({ structure: r.structure, summary: r.summary, adverts: r.adverts, unplaced: r.unplaced },
-    { structure: c.structure, summary: c.summary, adverts: c.adverts, unplaced: c.unplaced }, `case ${n}`);
+  same({ structure: r.structure, summary: r.summary, adverts: r.adverts, agreement: r.agreement, pay: r.pay, unplaced: r.unplaced },
+    { structure: c.structure, summary: c.summary, adverts: c.adverts, agreement: c.agreement, pay: c.pay, unplaced: c.unplaced }, `case ${n}`);
 });
 console.log(`${checked} of ${checked} values agree with own_ranges.py in ${v.cases.length} cases`);

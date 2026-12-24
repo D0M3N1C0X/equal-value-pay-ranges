@@ -1,5 +1,5 @@
 """
-Four SVG charts for the report, hand-written like the ones in pay-transparency-readiness-kit:
+The SVG charts for the report, hand-written like the ones in pay-transparency-readiness-kit:
 validated reference palette, light and dark steps inside each file, a <title> on every mark.
 """
 from html import escape
@@ -228,4 +228,66 @@ def gap_steps(rows, threshold, title, subtitle):
             body.append(f'<circle cx="{x(v):.1f}" cy="{y}" r="{rad}" fill="{colour}" stroke="var(--surface)" stroke-width="1.5">'
                         f'<title>{escape(label)}, {name.lower()}: {pct(v, 1, True)}</title></circle>')
         body.append(f'<text class="val" x="{W - 28}" y="{y + 4}" text-anchor="end">{pct(vals[-1], 1, True)}</text>')
+    return _svg(W, H, body, title)
+
+
+def package(rows, title, subtitle):
+    """rows: (grade, [(part, euro, share of base)]) of the lowest to the highest grade. What sits on top of the base
+    midpoint, stacked, as a share of it."""
+    W, top, band = 720, 116, 40
+    H = top + band * len(rows) + 42
+    x0, x1 = 100, W - 150
+    hi = max(sum(s for _, _, s in parts) for _, parts in rows) * 1.02
+    x = _scale(0, hi, x0, x1)
+    colours = ("var(--s1)", "var(--s2)", "var(--s3)")
+    body = [f'<text class="title" x="24" y="34">{escape(title)}</text>',
+            f'<text x="24" y="56">{escape(subtitle)}</text>']
+    for k, ((name, *_), colour) in enumerate(zip(rows[0][1], colours)):
+        body.append(f'<rect x="{x0 + k * 150}" y="76" width="12" height="12" rx="2" fill="{colour}"/>'
+                    f'<text x="{x0 + k * 150 + 18}" y="86">{escape(name)}</text>')
+    v = 0.0
+    while v <= hi:
+        body.append(f'<line x1="{x(v):.1f}" y1="{top - 10}" x2="{x(v):.1f}" y2="{H - 38}" stroke="var(--grid)"/>'
+                    f'<text class="muted" x="{x(v):.1f}" y="{H - 20}" text-anchor="middle">{pct(v)}</text>')
+        v += 0.1
+    for i, (grade, parts) in enumerate(rows):
+        y, start = top + i * band, 0.0
+        body.append(f'<text x="{x0 - 12}" y="{y + 18}" text-anchor="end">Grade {escape(grade)}</text>')
+        for (name, eur, share), colour in zip(parts, colours):
+            if share <= 0:
+                continue
+            body.append(f'<rect x="{x(start):.1f}" y="{y + 3}" width="{max(x(start + share) - x(start) - 1.5, 1):.1f}" '
+                        f'height="22" rx="2" fill="{colour}"><title>Grade {escape(grade)}, {escape(name.lower())}: '
+                        f'€{eur:,.0f}, {pct(share, 1)} of base</title></rect>')
+            start += share
+        body.append(f'<text class="val" x="{x(start) + 8:.1f}" y="{y + 19}">+{pct(start)} · '
+                    f'€{sum(e for _, e, _ in parts):,.0f}</text>')
+    return _svg(W, H, body, title)
+
+
+def gap_shift(rows, threshold, title, subtitle):
+    """rows: (label, gap in base pay, gap in total pay), signed. A line from one to the other; the threshold either
+    side of zero is shaded."""
+    W, top, band = 720, 118, 34
+    H = top + band * len(rows) + 50
+    x0, x1 = 150, W - 130
+    lim = max(0.10, -(-max(abs(v) for r in rows for v in r[1:]) // 0.05) * 0.05)
+    x = _scale(-lim, lim, x0, x1)
+    body = [f'<text class="title" x="24" y="34">{escape(title)}</text>',
+            f'<text x="24" y="56">{escape(subtitle)}</text>',
+            f'<circle cx="{x0 + 6}" cy="82" r="4.5" fill="var(--muted)"/><text x="{x0 + 18}" y="86">Base pay</text>',
+            f'<circle cx="{x0 + 126}" cy="82" r="6" fill="var(--s1)"/><text x="{x0 + 138}" y="86">Total pay</text>',
+            f'<rect x="{x(-threshold):.1f}" y="{top - 12}" width="{x(threshold) - x(-threshold):.1f}" '
+            f'height="{H - 50 - top + 12}" fill="var(--grid)" opacity="0.6"/>']
+    for v in (-lim, -threshold, 0, threshold, lim):
+        body.append(f'<text class="muted" x="{x(v):.1f}" y="{H - 24}" text-anchor="middle">{pct(v, 0, True) if v else "0"}</text>')
+    body.append(f'<line x1="{x(0):.1f}" y1="{top - 12}" x2="{x(0):.1f}" y2="{H - 50}" stroke="var(--axis)"/>')
+    for i, (label, base, total) in enumerate(rows):
+        y = top + i * band + 8
+        body.append(f'<text x="{x0 - 12}" y="{y + 4}" text-anchor="end">{escape(label)}</text>')
+        body.append(f'<line x1="{x(base):.1f}" y1="{y}" x2="{x(total):.1f}" y2="{y}" stroke="var(--axis)" stroke-width="2"/>')
+        for name, v, colour, rad in (("base pay", base, "var(--muted)", 4.5), ("total pay", total, "var(--s1)", 6)):
+            body.append(f'<circle cx="{x(v):.1f}" cy="{y}" r="{rad}" fill="{colour}" stroke="var(--surface)" stroke-width="1.5">'
+                        f'<title>{escape(label)}, {name}: {pct(v, 1, True)}</title></circle>')
+        body.append(f'<text class="val" x="{W - 24}" y="{y + 4}" text-anchor="end">{pct(base, 1, True)} → {pct(total, 1, True)}</text>')
     return _svg(W, H, body, title)

@@ -1,9 +1,10 @@
 // The range builder's page: payroll and role grid in, columns matched, ranges built, shown and downloaded.
 // The calculations are in engine.js, checked against src/own_ranges.py on every change; this file only moves data
 // between the user and them. Files are read in the page and never uploaded.
-import { run, sex, number } from "./engine.js";
+import { run, number } from "./engine.js";
+import { PAYROLL_FIELDS as CAMPI, workersFrom } from "./payroll.js";
 import { createI18n } from "./design/i18n.js";
-import { readTable, parseCsv, matchColumns, applyMapping, download, normalise } from "./design/table.js";
+import { readTable, parseCsv, matchColumns, applyMapping, download } from "./design/table.js";
 import { writeXlsx } from "./design/xlsx.js";
 
 const CFG = await fetch("./inputs.json").then((r) => r.json());
@@ -32,6 +33,21 @@ const UI = {
     esegui: "Build the ranges", pulisci: "Clear the files", entitaLabel: "Country",
     f_worker_id: "Worker ID", f_country: "Country", f_role: "Role", f_gender: "Gender", f_base_pay: "Base pay",
     f_fte: "Full-time share (FTE)", f_weekly_hours: "Weekly hours", f_category: "Category or grade",
+    extra: "Total pay and collective agreement (optional)",
+    extraSub: "Amounts of the year, as paid, in the same currency as base pay. The agreement minimum is a year at full time, extra payments included.",
+    f_bonus: "Bonus", f_commission: "Commission", f_shift_allowance: "Shift allowance", f_car_allowance: "Car allowance", f_benefits: "Benefits in kind",
+    f_agreement_level: "Agreement level", f_agreement_min: "Agreement minimum, a year",
+    tabelle: "Look the levels up in the built-in tables",
+    tabelleSub: "Italy: CCNL Terziario (Confcommercio) and, for “Dirigente”, CCNL Dirigenti Terziario, June 2026. Spain: contact center agreement, 2026. Leave it off if you apply another agreement, and give the minimum as a column instead.",
+    kCcnl: "Below the agreement minimum", kCcnlNota: "{x} a year to reach it, of {n} checked", kCcnlOk: "{n} checked",
+    totale: "What total pay adds to the gap",
+    totaleSub: "On top of base pay this country pays {x} a year ({p} of base). The ranges govern base pay only; the Directive looks at all of it.",
+    totaleEsito: "Grades with a gap of 5% or more, either way: {b} in base pay, {t} in total pay, out of {n} with enough women and men.",
+    totaleNessuno: "No grade here has at least {n} women and {n} men, so no gap is shown.",
+    totaleNota: "Above zero favours men. The columns on the right add up to the gap in total pay: what each part of pay contributes.",
+    hDU: "Women / men", hBase: "Gap, base pay", hTotale: "Gap, total pay", hDa: "from {k}",
+    p_base: "base pay", p_bonus: "bonus", p_commission: "commission", p_shift_allowance: "shift allowance", p_car_allowance: "car allowance", p_benefits: "benefits",
+    x_totale: "Total pay", xCcnl: "Agreement minimum", xAlCcnl: "To the agreement minimum",
     nonUsata: "— not in the file —", richiesto: "required", ruoloOCategoria: "a role with a grid, or a category",
     eVuoto: "The file has no rows.", eGriglia: "The role grid needs a role column and the four scores.",
     eNessuno: "No worker could be placed in a grade: check the role names against the grid, or the category column.",
@@ -81,6 +97,21 @@ const UI = {
     esegui: "Costruisci le fasce", pulisci: "Svuota i file", entitaLabel: "Paese",
     f_worker_id: "Codice lavoratore", f_country: "Paese", f_role: "Ruolo", f_gender: "Genere", f_base_pay: "Retribuzione base",
     f_fte: "Quota di tempo pieno (FTE)", f_weekly_hours: "Ore settimanali", f_category: "Categoria o grado",
+    extra: "Retribuzione totale e contratto collettivo (facoltativo)",
+    extraSub: "Importi dell'anno, come pagati, nella stessa valuta della retribuzione base. Il minimo contrattuale è annuo a tempo pieno, mensilità aggiuntive comprese.",
+    f_bonus: "Premio", f_commission: "Provvigioni", f_shift_allowance: "Indennità di turno", f_car_allowance: "Indennità auto", f_benefits: "Benefit in natura",
+    f_agreement_level: "Livello contrattuale", f_agreement_min: "Minimo contrattuale annuo",
+    tabelle: "Cerca i livelli nelle tabelle incluse",
+    tabelleSub: "Italia: CCNL Terziario (Confcommercio) e, per “Dirigente”, CCNL Dirigenti Terziario, giugno 2026. Spagna: contratto dei contact center, 2026. Lascia spento se applichi un altro contratto e indica il minimo in una colonna.",
+    kCcnl: "Sotto il minimo contrattuale", kCcnlNota: "{x} l'anno per raggiungerlo, su {n} controllati", kCcnlOk: "{n} controllati",
+    totale: "Che cosa aggiunge al divario la retribuzione totale",
+    totaleSub: "Oltre alla base, in questo paese si pagano {x} l'anno ({p} della base). Le fasce riguardano solo la base; la direttiva guarda tutto.",
+    totaleEsito: "Gradi con un divario del 5% o più, in un verso o nell'altro: {b} sulla base, {t} sulla retribuzione totale, su {n} con abbastanza donne e uomini.",
+    totaleNessuno: "Nessun grado ha almeno {n} donne e {n} uomini: il divario non viene mostrato.",
+    totaleNota: "Sopra zero è a favore degli uomini. Le colonne a destra sommano al divario totale: quanto pesa ogni voce.",
+    hDU: "Donne / uomini", hBase: "Divario, base", hTotale: "Divario, totale", hDa: "da {k}",
+    p_base: "base", p_bonus: "premio", p_commission: "provvigioni", p_shift_allowance: "indennità di turno", p_car_allowance: "indennità auto", p_benefits: "benefit",
+    x_totale: "Retribuzione totale", xCcnl: "Minimo contrattuale", xAlCcnl: "Al minimo contrattuale",
     nonUsata: "— non presente —", richiesto: "obbligatoria", ruoloOCategoria: "un ruolo con la griglia, o una categoria",
     eVuoto: "Il file non ha righe.", eGriglia: "La griglia dei ruoli richiede una colonna ruolo e i quattro punteggi.",
     eNessuno: "Nessun lavoratore ha un grado: controlla i nomi dei ruoli nella griglia, o la colonna di categoria.",
@@ -109,23 +140,10 @@ const UI = {
   },
 };
 
-// The payroll columns, with the names exports often use for them (as in the kit's tool).
-const CAMPI = [
-  ["worker_id", true, ["employee_id", "pseudonymous worker id", "pseudonymous id", "worker pseudonym", "employee pseudonym", "id pseudonimo", "codice pseudonimo", "matricola"]],
-  ["country", false, ["paese", "nazione", "country code", "kraj", "land", "pais"]],
-  ["role", false, ["job title", "job", "position", "ruolo", "mansione", "posizione", "qualifica", "stanowisko", "rolle", "puesto"]],
-  ["category", false, ["category of workers", "job grade", "pay grade", "grade", "band", "categoria", "grado", "kategoria", "entgeltgruppe"]],
-  ["gender", true, ["sex", "sesso", "genere", "plec", "geschlecht", "sexo", "gender code"]],
-  ["base_pay", true, ["base salary", "annual base pay", "annual base salary", "salary", "ral", "retribuzione base", "stipendio base", "retribuzione annua lorda", "grundgehalt", "gehalt", "salario base", "salario", "sueldo", "wynagrodzenie zasadnicze", "pensja"]],
-  ["fte", false, ["full time equivalent", "fte %", "part time", "percentuale part time", "etat", "arbeitszeitanteil"]],
-  ["weekly_hours", false, ["hours per week", "contractual weekly hours", "weekly working hours", "average weekly hours", "ore settimanali", "orario settimanale", "wochenstunden", "horas semanales", "wymiar godzin"]],
-].map(([key, required, aliases]) => ({ key, required, aliases }));
 const GRIGLIA = [["role", true, ["ruolo", "mansione", "job title", "position"]], ["skills", true, ["competenze", "skill"]],
   ["effort", true, ["impegno", "sforzo"]], ["responsibility", true, ["responsabilita", "responsibilities"]],
   ["working_conditions", true, ["condizioni di lavoro", "conditions", "condizioni"]]].map(([key, required, aliases]) => ({ key, required, aliases }));
 const PERIODI = { pAnnuale: 1, p12: 12, p13: 13, p14: 14 };
-const PAESI = { ita: "IT", italy: "IT", italia: "IT", pol: "PL", poland: "PL", polska: "PL", polonia: "PL", deu: "DE", germany: "DE",
-  deutschland: "DE", germania: "DE", esp: "ES", spain: "ES", espana: "ES", spagna: "ES", gr: "EL", greece: "EL" };
 
 const i18n = createI18n(UI, "en");
 const t = i18n.t;
@@ -138,7 +156,7 @@ const valuta = (c) => CFG.currency[c] || "EUR";
 const soldi = (x, c) => new Intl.NumberFormat(i18n.lang === "it" ? "it-IT" : "en-GB", { style: "currency", currency: valuta(c), maximumFractionDigits: 0 }).format(x);
 const intero = (x) => i18n.number(Math.round(x));
 const pct = (x) => (Number.isFinite(x) ? i18n.percent(x, 0) : "–");
-const paese = (v) => { const n = normalise(v); return PAESI[n] || (n.length === 2 ? n.toUpperCase() : String(v ?? "").trim().toUpperCase()) || $("paese").value.trim().toUpperCase() || "IT"; };
+const signed = (x) => (!Number.isFinite(x) ? "–" : Math.abs(x) < 0.0005 ? i18n.percent(0, 1) : `${x > 0 ? "+" : ""}${i18n.percent(x, 1)}`);
 
 function messaggio(text) { const m = $("errore"); m.textContent = text || ""; m.className = `s-msg is-error${text ? " is-shown" : ""}`; }
 function opzioni() {
@@ -173,11 +191,15 @@ function disegnaMappa() {
   $("passo-colonne").style.display = f ? "block" : "none";
   if (!f) return;
   $("colonne-sub").textContent = t("colonneSub", { n: i18n.number(f.rows.length), f: f.name });
-  $("mappa").innerHTML = CAMPI.map((c) => `<div class="s-map-row${c.required && !mapping[c.key] ? " is-missing" : ""}">
+  const riga = (c) => `<div class="s-map-row${c.required && !mapping[c.key] ? " is-missing" : ""}">
       <label class="need" for="m-${c.key}">${esc(t(`f_${c.key}`))}${c.required ? `<small>${esc(t("richiesto"))}</small>` : c.key === "role" || c.key === "category" ? `<small>${esc(t("ruoloOCategoria"))}</small>` : ""}</label>
-      <select class="s-select" id="m-${c.key}" data-k="${c.key}"><option value="">${esc(t("nonUsata"))}</option>${f.headers.map((h) => `<option ${mapping[c.key] === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></div>`).join("");
+      <select class="s-select" id="m-${c.key}" data-k="${c.key}"><option value="">${esc(t("nonUsata"))}</option>${f.headers.map((h) => `<option ${mapping[c.key] === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></div>`;
+  const extra = CAMPI.filter((c) => c.extra), aperto = $("mappa").querySelector("details")?.open ?? extra.some((c) => mapping[c.key]);
+  $("mappa").innerHTML = CAMPI.filter((c) => !c.extra).map(riga).join("") +
+    `<details class="extra"${aperto ? " open" : ""}><summary>${esc(t("extra"))}</summary><p class="note">${esc(t("extraSub"))}</p><div class="s-map">${extra.map(riga).join("")}</div></details>`;
   $("mappa").querySelectorAll("select").forEach((s) => s.addEventListener("change", () => { mapping[s.dataset.k] = s.value; disegnaMappa(); pronto(); }));
   $("campo-paese").style.display = mapping.country ? "none" : "";
+  $("campo-tabelle").style.display = mapping.agreement_level ? "" : "none";
   $("campo-ore").style.display = mapping.weekly_hours && !mapping.fte ? "" : "none";
 }
 
@@ -186,17 +208,8 @@ function pronto() {
   $("esegui").disabled = !(f && CAMPI.every((c) => !c.required || mapping[c.key]) && ((mapping.role && files.griglia) || mapping.category));
 }
 
-function lavoratori() {
-  const f = files.paghe, factor = PERIODI[$("periodo").value] || 1, ft = Number($("ore").value) || 40;
-  return applyMapping(f.rows, mapping).map((r) => {
-    let fte = 1;
-    if (mapping.fte) { fte = number(r.fte, f.decimalComma); if (fte > 1.5) fte /= 100; }
-    else if (mapping.weekly_hours) fte = number(r.weekly_hours, f.decimalComma) / ft;
-    return { worker_id: String(r.worker_id ?? "").trim(), country: mapping.country ? paese(r.country) : paese(""),
-      role: String(r.role ?? "").trim(), category: r.category, gender: sex(r.gender),
-      base_pay: number(r.base_pay, f.decimalComma) * factor, fte };
-  });
-}
+const lavoratori = () => workersFrom(files.paghe, mapping, { payments: PERIODI[$("periodo").value] || 1,
+  fullTimeHours: Number($("ore").value) || 40, country: $("paese").value });
 function griglia() {
   if (!files.griglia || !mapping.role) return null;
   const g = files.griglia, m = matchColumns(g.headers, GRIGLIA).mapping;
@@ -208,7 +221,7 @@ function griglia() {
 $("esegui").addEventListener("click", () => {
   const w = lavoratori(), g = griglia();
   const anchor = document.querySelector('input[name="ancora"]:checked').value;
-  const r = run(w, g, anchor, CFG);
+  const r = run(w, g, anchor, { ...CFG, agreements: mapping.agreement_level && $("tabelle").checked ? CFG.agreements : {} });
   if (!r.graded.length) { messaggio(t("eNessuno")); return; }
   messaggio("");
   risultato = { ...r, anchor };
@@ -226,6 +239,25 @@ function frase(a) {
   return t("frase", { cur: a.currency, lo: intero(lo), hi: intero(hi), per: t(a.period) });
 }
 
+// the local text, then the collective agreement the advert has to name in Italy and Spain
+const locale = (a) => [a.local, a.agreement].filter(Boolean).join("; ");
+const presenti = () => CFG.parts.filter((k) => mapping[k]);
+
+function mostraTotale() {
+  const parti = presenti(), p = risultato.pay[entita], righe = Object.entries(p.grades);
+  $("sez-totale").style.display = parti.length ? "" : "none";
+  if (!parti.length) return;
+  const somma = parti.reduce((x, k) => x + p.parts[k], 0), oltre = (x) => Math.abs(x) >= CFG.jpa;
+  $("totale-sub").textContent = t("totaleSub", { x: soldi(somma, entita), p: i18n.percent(somma / p.base, 0) });
+  $("totale-esito").textContent = righe.length ? t("totaleEsito", { b: righe.filter(([, r]) => oltre(r.base_gap)).length,
+    t: righe.filter(([, r]) => oltre(r.total_gap)).length, n: righe.length }) : t("totaleNessuno", { n: CFG.min_cell });
+  const cella = (x) => `<td${oltre(x) ? ' class="oltre"' : ""}>${signed(x)}</td>`;
+  $("tab-totale").innerHTML = righe.length ? `<tr><th class="l">${esc(t("hGrado"))}</th><th>${esc(t("hDU"))}</th><th>${esc(t("hBase"))}</th><th>${esc(t("hTotale"))}</th>` +
+    ["base", ...parti].map((k) => `<th class="da">${esc(t("hDa", { k: t(`p_${k}`) }))}</th>`).join("") + "</tr>" +
+    righe.map(([g, r]) => `<tr><td class="l"><b>${esc(g)}</b></td><td class="du">${i18n.number(r.women)} / ${i18n.number(r.men)}</td>${cella(r.base_gap)}${cella(r.total_gap)}` +
+      ["base", ...parti].map((k) => `<td class="da">${signed(r.adds[k])}</td>`).join("") + "</tr>").join("") : "";
+}
+
 function mostra() {
   if (!risultato) return;
   $("risultati").style.display = "block";
@@ -233,13 +265,14 @@ function mostra() {
   $("avviso").textContent = risultato.unplaced ? t("avviso", { n: i18n.number(risultato.unplaced) }) : "";
   $("entita").innerHTML = countries.map((c) => `<button type="button" data-e="${esc(c)}" aria-pressed="${c === entita}">${esc(nome(c))}</button>`).join("");
   $("entita").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { entita = b.dataset.e; mostra(); }));
-  const s = risultato.summary[entita], st = risultato.structure[entita];
+  const s = risultato.summary[entita], st = risultato.structure[entita], ccl = risultato.agreement[entita];
   const below = (n, d) => (d ? n / d : NaN);
   $("kpis").innerHTML = [
     [t("kLavoratori"), i18n.number(s.workers), ""],
     [t("kSotto"), i18n.number(s.below), t("kSottoNota", { d: pct(below(s.below_women, s.women)), u: pct(below(s.below_men, s.men)) }), s.below ? "is-bad" : "is-good"],
     [t("kCosto"), soldi(s.to_min, entita), s.to_min ? t("kCostoNota", { p: pct(s.to_min_women / s.to_min) }) : ""],
     [t("kSopra"), i18n.number(s.above), s.above ? t("kSopraNota", { x: soldi(s.above_max, entita) }) : ""],
+    ...(ccl.checked ? [[t("kCcnl"), i18n.number(ccl.below), ccl.below ? t("kCcnlNota", { x: soldi(ccl.to_floor, entita), n: i18n.number(ccl.checked) }) : t("kCcnlOk", { n: i18n.number(ccl.checked) }), ccl.below ? "is-bad" : "is-good"]] : []),
   ].map(([k, v, n, c = ""]) => `<div class="s-kpi ${c}"><div class="k">${esc(k)}</div><div class="v">${v}</div>${n ? `<div class="note">${esc(n)}</div>` : ""}</div>`).join("");
 
   $("gradi-sub").textContent = t("gradiSub", { c: nome(entita) });
@@ -250,12 +283,14 @@ function mostra() {
       <td class="l"><span class="track" aria-hidden="true" style="display:block"><span class="fill" style="left:${at(r.min)}%;width:${at(r.max) - at(r.min)}%"></span></span></td>
       <td class="l">${esc(t(r.source === "market" ? "fMarket" : "fOwn"))}</td></tr>`).join("");
 
+  mostraTotale();
+
   const ads = risultato.adverts.filter((a) => a.country === entita);
   $("tab-annunci").innerHTML = `<tr><th class="l">${esc(t("hRuolo"))}</th><th class="l">${esc(t("hGrado"))}</th><th>${esc(t("hPubblica"))}</th><th class="l">${esc(t("hLocale"))}</th><th class="l"><span class="s-visually-hidden">${esc(t("copia"))}</span></th></tr>` +
     ads.map((a, i) => {
       const [lo, hi] = a.period === "month" ? a.monthly : a.annual;
       return `<tr><td class="l">${esc(a.role)}</td><td class="l">${esc(a.grade)}</td><td>${esc(`${a.currency} ${intero(lo)}–${intero(hi)}`)} <span class="note">/ ${esc(t(a.period))}</span></td>
-        <td class="l">${a.local ? `<span lang="${esc(CFG.ad_local[a.country].lang)}">${esc(a.local)}</span>` : `<span class="note">–</span>`}</td>
+        <td class="l">${a.local ? `<span lang="${esc(CFG.ad_local[a.country].lang)}">${esc(locale(a))}</span>` : `<span class="note">–</span>`}</td>
         <td class="l copia"><button type="button" class="s-btn is-small" data-i="${i}" aria-label="${esc(`${t("copia")}: ${a.role}`)}">${esc(t("copia"))}</button></td></tr>`;
     }).join("");
   $("tab-annunci").querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
@@ -270,13 +305,18 @@ $("scarica").addEventListener("click", () => {
   const st = risultato.structure, sheets = [
     { name: t("x_gradi"), widths: [10, 8, 12, 14, 14, 14, 12, 10], rows: [[t("xPaese"), t("hGrado"), t("hLavoratori"), t("hMin"), t("hMid"), t("hMax"), t("hFonte"), t("xValuta")],
       ...Object.entries(st).flatMap(([c, gs]) => Object.entries(gs).map(([g, r]) => [c, g, r.n, Math.round(r.min), Math.round(r.mid), Math.round(r.max), t(r.source === "market" ? "fMarket" : "fOwn"), valuta(c)]))] },
-    { name: t("x_annunci"), widths: [10, 30, 8, 10, 10, 12, 12, 90, 48], rows: [[t("xPaese"), t("hRuolo"), t("hGrado"), t("xValuta"), t("xPeriodo"), t("hMin"), t("hMax"), t("hPubblica"), t("hLocale")],
-      ...risultato.adverts.map((a) => { const [lo, hi] = a.period === "month" ? a.monthly : a.annual; return [a.country, a.role, a.grade, a.currency, t(a.period), lo, hi, frase(a), a.local ?? ""]; })] },
+    { name: t("x_annunci"), widths: [10, 30, 8, 10, 10, 12, 12, 90, 90], rows: [[t("xPaese"), t("hRuolo"), t("hGrado"), t("xValuta"), t("xPeriodo"), t("hMin"), t("hMax"), t("hPubblica"), t("hLocale")],
+      ...risultato.adverts.map((a) => { const [lo, hi] = a.period === "month" ? a.monthly : a.annual; return [a.country, a.role, a.grade, a.currency, t(a.period), lo, hi, frase(a), locale(a)]; })] },
     { name: t("x_sintesi"), widths: [10, 10, 10, 10, 12, 18, 18, 14, 18, 14, 16], rows: [[t("xPaese"), t("hLavoratori"), t("xDonne"), t("xUomini"), t("kSotto"), t("xSottoD"), t("xSottoU"), t("xAlMin"), t("xCostoD"), t("kSopra"), t("xSopraMax")],
       ...Object.entries(risultato.summary).map(([c, s]) => [c, s.workers, s.women, s.men, s.below, s.below_women, s.below_men, Math.round(s.to_min), Math.round(s.to_min_women), s.above, Math.round(s.above_max)])] },
-    { name: t("x_lavoratori"), widths: [14, 10, 30, 8, 10, 12, 14, 14], rows: [[t("f_worker_id"), t("xPaese"), t("hRuolo"), t("hGrado"), t("xStato"), t("xCompa"), t("xAlMin"), t("xSopraMax")],
-      ...risultato.graded.map((w, i) => { const p = risultato.placed[i]; return [w.worker_id, w.country, w.role, w.grade, t(`s${p.status[0].toUpperCase()}${p.status.slice(1)}`), Math.round(p.compa * 1000) / 1000, Math.round(p.to_min), Math.round(p.above_max)]; })] },
+    { name: t("x_lavoratori"), widths: [14, 10, 30, 8, 10, 12, 14, 14, 18, 18], rows: [[t("f_worker_id"), t("xPaese"), t("hRuolo"), t("hGrado"), t("xStato"), t("xCompa"), t("xAlMin"), t("xSopraMax"), t("xCcnl"), t("xAlCcnl")],
+      ...risultato.graded.map((w, i) => { const p = risultato.placed[i]; return [w.worker_id, w.country, w.role, w.grade, t(`s${p.status[0].toUpperCase()}${p.status.slice(1)}`), Math.round(p.compa * 1000) / 1000, Math.round(p.to_min), Math.round(p.above_max), p.floor === null ? "" : Math.round(p.floor), Math.round(p.to_floor)]; })] },
   ];
+  const parti = presenti(), pc = (x) => Math.round(x * 10000) / 10000;
+  if (parti.length) sheets.splice(1, 0, { name: t("x_totale"), widths: [10, 8, 10, 10, 16, 16, ...parti.map(() => 16), 16],
+    rows: [[t("xPaese"), t("hGrado"), t("xDonne"), t("xUomini"), t("hBase"), t("hTotale"), ...["base", ...parti].map((k) => t("hDa", { k: t(`p_${k}`) }))],
+      ...Object.entries(risultato.pay).flatMap(([c, x]) => Object.entries(x.grades).map(([g, r]) => [c, g, r.women, r.men, pc(r.base_gap), pc(r.total_gap),
+        ...["base", ...parti].map((k) => pc(r.adds[k]))]))] });
   download(writeXlsx(sheets), `${i18n.lang === "it" ? "fasce_pari_valore" : "equal_value_ranges"}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 });
 
@@ -289,13 +329,14 @@ $("esempio").addEventListener("click", async () => {
       $(`nome-${slot}`).textContent = name; $(`drop-${slot}`).classList.add("is-done");
     }
     mapping = matchColumns(files.paghe.headers, CAMPI).mapping;
+    $("tabelle").checked = true;      // the sample's levels are those of the built-in tables
     messaggio(""); disegnaMappa(); pronto();
     $("esegui").click();
   } catch (e) { messaggio(e.message); }
 });
 
 $("pulisci").addEventListener("click", () => {
-  files.paghe = files.griglia = null; mapping = {}; risultato = null;
+  files.paghe = files.griglia = null; mapping = {}; risultato = null; $("tabelle").checked = false;
   for (const slot of ["paghe", "griglia"]) { $(`file-${slot}`).value = ""; $(`nome-${slot}`).textContent = ""; $(`drop-${slot}`).classList.remove("is-done"); }
   $("risultati").style.display = "none"; disegnaMappa(); pronto(); messaggio("");
 });

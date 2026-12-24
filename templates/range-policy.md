@@ -20,6 +20,12 @@ ranges for your country are [link or table].
 Ranges are reviewed once a year, in [month], in line with the market. A range never starts below the statutory
 minimum wage or the collective agreement that applies to the role.
 
+## What comes on top of the range
+
+The range is base pay. Your role may also carry a target bonus of [%], set by grade; a commission of [%] at target, in
+[Sales], because [the documented reason]; a car allowance from grade [F]; and benefits: [list]. The minimum of the range
+is tested on base pay [without / with] the target commission.
+
 ## How your pay moves within the range
 
 At the annual review your increase depends on two things, and only these:
