@@ -73,7 +73,8 @@ employer, in the browser: load the payroll export and the role grid from the
 column), choose whether the midpoints come from your own pay or from the Eurostat market of the worked example, and
 get one range per grade and country, who sits below the minimum and what lifting them costs, women and men apart,
 the advert sentence for every role, and an Excel file. If the payroll also has bonus, commission, allowances, benefits
-or the agreement level, it shows what total pay adds to the gap in each grade and who is paid below the agreement. Nothing is uploaded. The calculations are those of
+or the agreement level, it shows what total pay adds to the gap in each grade and who is paid below the agreement. Nothing is uploaded. A company that has loaded its [staff list](https://d0m3n1c0x.github.io/staff/)
+once for the other HR tools opens it here with its password. The calculations are those of
 [`src/own_ranges.py`](src/own_ranges.py), checked case by case against the page's JavaScript in CI.
 
 ## What you get
