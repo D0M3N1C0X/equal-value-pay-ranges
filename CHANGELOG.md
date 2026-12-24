@@ -2,7 +2,7 @@
 
 What changed in the case and why, newest first. Figures quoted are the ones the pipeline produced at the time.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-24
 
 ### Corrected: the market's base pay in Italy and Spain
 Eurostat counts thirteenth and fourteenth-month payments as annual bonuses, and the model took all bonuses out of
