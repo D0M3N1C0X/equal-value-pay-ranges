@@ -4,6 +4,33 @@ What changed in the case and why, newest first. Figures quoted are the ones the 
 
 ## [Unreleased]
 
+### Corrected: the market's base pay in Italy and Spain
+Eurostat counts thirteenth and fourteenth-month payments as annual bonuses, and the model took all bonuses out of
+earnings to reach base pay. Italian and Spanish salaries include those payments, so the market looked lower than it is.
+Italy's thirteenth month and Spain's two extra payments are now base pay. Poland and Germany do not change.
+
+| | Before | Now |
+|---|---:|---:|
+| Payroll against market, Italy | −7.0% | −14.1% |
+| Payroll against market, Spain | −1.0% | −11.5% |
+| Cost to the new minimum, a year | €3.02M for 824 people | €4.85M for 1,154 people |
+| Above the new maximum | 739 people, €3.48M | 631 people, €2.87M |
+| Two pay reviews | €13.3M, €3.52M catch-up | €15.3M, €5.50M catch-up |
+| Grades at 5% or more: today, at the minimum, after two reviews | 11, 8, 3 | 11, 6, 3 |
+| Italian roles that start below the CCNL, now and in 2027 | 5 and 7 | 2 and 2 |
+
+### Added
+- **Total pay** (report section 7, sheets *Total pay* and *Package*): bonus, commission, allowances and an illustrative
+  benefits plan on top of base pay. The gap of each grade splits into what each part adds: 11 grades at 5% or more in
+  base pay, 8 in total pay. Sales is tested with and without the target commission.
+- **Italy's executives** (section 8, sheet *Executives*): the CCNL Dirigenti Terziario, its minimum to 2028, and what
+  its rises on actual pay cost against the merit budget.
+- **Spain's contact center agreement** (section 8, sheet *Legal floors*): every role at a level, checked against the
+  2026 table.
+- **Adverts** carry the target bonus and commission, the car allowance and, in Italy and Spain, the agreement and level.
+- **Range builder**: optional columns for the parts of pay and the agreement level or minimum. It shows the gap in total
+  pay by grade and who is below the agreement; `web/payroll.js` is now the one place that reads a payroll table.
+
 ### Fixed
 - **Which way the gaps go.** "Grades with a women's gap of 5% or more: 11" counted gaps in both directions, as the 5%
   threshold does: 9 are against women and 2 against men today, 2 and 1 after two reviews. The report, the brief, the

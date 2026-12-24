@@ -103,14 +103,37 @@ def plan_facts(o: dict) -> dict:
             "lumps": ps["lump_sums"].sum(), "loaded": ps["total_loaded"].sum(), "total": ps["total"].sum(),
             "above_end": int(ps.loc[ps["review"] == C.REVIEWS[-1], "above_after"].sum()),
             "ccnl_short": cc[cc["headroom"] < 0], "ccnl_short_latest": cc[cc["headroom_latest"] < 0],
-            "ccnl_below": int(people["below_ccnl"].sum()), "ccnl_extra": people["extra_to_ccnl"].sum(),
+            "ccnl_below": int(people["below_floor"].sum()), "ccnl_extra": people["extra_to_floor"].sum(),
             "statutory": o["statutory"].set_index("country")}
+
+
+def total_facts(o: dict) -> dict:
+    """Total pay, the Spanish agreement and the executives, for the report, the brief and the README."""
+    s, g, sales, ex = o["pay_summary"], o["pay_gaps"], o["sales"], o["executives"]
+    es, p = o["convenio"], o["positions"]
+    both = g[g["flag_base"] | g["flag_total"]]
+    onto = g[~g["flag_base"] & g["flag_total"]]
+    parts = {k: s[k].sum() for k in ("salary", *C.COMPONENTS, "benefits")}
+    wider = both[both["total"].abs() - both["base"].abs() >= 0.01]
+    dirigenti = p[(p["country"] == "IT") & (p["job_level"] == "L6")]
+    return {"parts": parts, "total": s["total"].sum(), "on_top": s["total"].sum() / parts["salary"] - 1,
+            "ratio": s.set_index("country")["ratio"], "gaps": g, "both": both, "wider": wider, "onto": onto,
+            "flag_base": int(g["flag_base"].sum()), "flag_total": int(g["flag_total"].sum()),
+            "flag_after": int(g["flag_after"].sum()), "against_total": int((g["total"] >= C.JPA_THRESHOLD).sum()),
+            "sales": sales, "sales_n": int(sales["people"].sum()),
+            **{k: int(sales[k].sum()) for k in ("below_base", "below_with", "above_base", "above_with")},
+            "to_min_base": sales["to_min_base"].sum(), "to_min_with": sales["to_min_with"].sum(),
+            "ex": ex, "ex_n": int(ex["people"].iloc[0]), "ex_low": dirigenti["salary"].min(),
+            "ex_below_range": int((dirigenti["status"] == "Below").sum()),
+            "es_low": es.loc[es["headroom"].idxmin()], "es_below": int(o["convenio_people"]["below_floor"].sum()),
+            "es_extra": o["convenio_people"]["extra_to_floor"].sum()}
 
 
 def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     rob = robustness.run() if rob is None else rob
     f = facts(o)
     q = plan_facts(o)
+    z = total_facts(o)
     s, st, fam = f["s"], f["st"], f["fam"]
     names = C.ENTITIES
     FIG.mkdir(parents=True, exist_ok=True)
@@ -138,11 +161,12 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     (FIG / "03_ranges_italy.svg").write_text(charts.ranges(
         it_rows, "Italy: one range per grade where there were up to six family bands",
         "New range by grade (full-time annual base pay) and the current midpoint of each role in the grade"))
+    low_c = (s["below"] / s["headcount"]).idxmax()
     pos_rows = [(names[c], s.loc[c, "below"] / s.loc[c, "headcount"], s.loc[c, "within"] / s.loc[c, "headcount"],
                  s.loc[c, "above"] / s.loc[c, "headcount"]) for c in names]
     (FIG / "04_positions.svg").write_text(charts.positions(
         pos_rows, f"{pct(s.loc['PL', 'above'] / s.loc['PL', 'headcount'])} of Poland above the new maximum, "
-                  f"{pct(s.loc['DE', 'below'] / s.loc['DE', 'headcount'])} of Germany below the minimum",
+                  f"{pct(s.loc[low_c, 'below'] / s.loc[low_c, 'headcount'])} of {COUNTRY[low_c]} below the minimum",
         "Employees on the payroll at 30 June 2026 against the range of their grade"))
     shown = q["g"][q["g"]["flag_before"] | q["g"]["flag_after"] | q["g"]["flag_plan"]]
     (FIG / "05_gap_steps.svg").write_text(charts.gap_steps(
@@ -155,6 +179,22 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     (FIG / "06_robustness.svg").write_text(charts.tornado(
         tornado_rows(rob, "to_min"), rob_base["to_min"], "What moves the cost of the new minimum",
         "Cost to bring everyone to the minimum, a year, with one assumption moved at a time"))
+
+    pk = o["package"].set_index(["country", "grade"])
+    pack_rows = []
+    for _, g_ in C.GRADES:
+        t, mid = pk.loc[("IT", g_)], st.loc[("IT", g_), "mid"]
+        pack_rows.append((g_, [(n_, v, v / mid) for n_, v in (("Target bonus", mid * t["bonus_target"]),
+                                                             ("Car allowance", t["car"]), ("Benefits", t["benefits"]))]))
+    (FIG / "07_package.svg").write_text(charts.package(
+        pack_rows, f"Italy: what sits on top of base pay goes from {pct(pk.loc[('IT', 'C'), 'on_top'])} to "
+                   f"{pct(pk.loc[('IT', 'G'), 'on_top'])}",
+        "Target bonus, car allowance and benefits at the midpoint of each grade, as a share of base pay"))
+    (FIG / "08_total_gap.svg").write_text(charts.gap_shift(
+        [(f"{names[t.country].split(' · ')[1]} · grade {t.grade}", t.base, t.total) for t in z["both"].itertuples()],
+        C.JPA_THRESHOLD, f"Grades with a gender gap of {pct(C.JPA_THRESHOLD)} or more: {z['flag_base']} in base pay, "
+                         f"{z['flag_total']} in total pay",
+        "Women's gap by grade today (above zero favours men), in base pay and with everything on top of it"))
 
     women_share = f["to_min_women"] / f["to_min"]
     it_w = s.loc["IT", "below_women"] / s.loc["IT", "women"]
@@ -213,10 +253,23 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         f"at the minimum, {q['flag_plan']} after two reviews in which merit favours pay low in the range "
         f"({q['against']['plan']} against women). What is "
         f"left needs a joint pay assessment or an objective reason.")
+    wide = z["wider"].sort_values("total", ascending=False)
+    add(f"- **Total pay is {pct(z['on_top'])} more than base pay, and it moves the gaps.** Bonus, commission, allowances "
+        f"and benefits come to {m(z['total'] - z['parts']['salary'], 1)} a year on top of "
+        f"{m(z['parts']['salary'], 1)}. The grades at {pct(C.JPA_THRESHOLD)} or more go from {z['flag_base']} in base pay "
+        f"to {z['flag_total']} in total pay, but "
+        + listing(f"{names[t.country].split(' · ')[1]} grade {t.grade} widens from {pct(t.base, 1)} to {pct(t.total, 1)}"
+                  for t in wide.itertuples()) + ".")
+    add(f"- **Decide what the Sales minimum is tested on.** On base pay {z['below_base']} of {z['sales_n']} salespeople "
+        f"are below it; with the {pct(C.COMMISSION_TARGET)} target commission counted in, {z['below_with']}. The two "
+        f"readings cost {k(z['to_min_base'])} and {k(z['to_min_with'])} a year.")
     add(f"- **In Italy the collective agreement sets a floor the grades do not see.** "
         f"{len(q['ccnl_short'])} roles have a range that starts below the CCNL Terziario minimum of their level "
         f"({len(q['ccnl_short_latest'])} by February 2027): their advertised range starts at the CCNL minimum. "
-        f"With the classification used here, {q['ccnl_below']} of today's salaries sit below it.")
+        f"With the classification used here, {q['ccnl_below']} of today's salaries sit below it. Italy's {z['ex_n']} "
+        f"executives have an agreement of their own, whose rises cost more than their merit budget "
+        f"({k(z['ex'].iloc[1]['cost'])} against {k(z['ex'].iloc[1]['merit'])} in 2027). In Spain the contact center "
+        f"agreement leaves every range at least {pct(z['es_low']['headroom'])} of room.")
     add(f"- **Two reviews cost {m(q['total'], 1)} in pay, {m(q['loaded'], 1)} with employer on-costs**: "
         f"{m(q['merit'] + q['lumps'], 1)} is the merit budget the company would spend anyway, {m(q['catch_up'], 2)} "
         f"the catch-up to the minimum. The number to check first is the large-employer premium: with none, the cost "
@@ -250,6 +303,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     add("")
     add(f"Each role is matched to an ISCO major group (a contact centre agent to clerical support workers, a Tech L3 "
         f"to professionals) and priced on Eurostat's mean base pay for that group: earnings minus annual bonuses, "
+        f"with Italy's thirteenth month and Spain's two extra payments kept in, "
         f"aged from 2022 with the labour cost index for wages and salaries, and raised by "
         f"{pct(f['premium'] - 1, 1)}, what enterprises of 1,000+ pay over enterprises of 10+ in Germany, Spain and "
         f"Poland (Italy's figure is confidential).")
@@ -324,14 +378,16 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     add("")
     add("Rounded outwards to €500 or PLN 1,000 a year (PLN 100 a month), so the published range always contains "
         "the real one. Poland advertises monthly gross pay, as its job market does; the others annual. In Italy a "
-        "range never starts below the CCNL minimum of the role's level (section 7). The advert carries the range as "
-        "the local job market writes it:")
+        "range never starts below the CCNL minimum of the role's level, in Spain below the contact center agreement's "
+        "(section 8). The advert carries the range as the local job market writes it, then the variable pay at target "
+        "and the collective agreement, which Italy and Spain ask for:")
     add("")
-    add(table(["Entity", "Customer Service L1, in the local language"],
-              [[names[c], ads.loc[("Customer Service L1", c), "text_local"]] for c in names], "ll"))
+    add(table(["Entity", "Sales L5, in the local language", "After the range"],
+              [[names[c], ads.loc[("Sales L5", c), "text_local"], ads.loc[("Sales L5", c), "package_local"]]
+               for c in names], "lll"))
     add("")
     add("Article 6 then asks for the criteria that move someone through the range: performance against the role's "
-        "objectives and position in the range, set out in the merit matrix of section 8.")
+        "objectives and position in the range, set out in the merit matrix of section 9.")
     add("")
 
     g = q["g"]
@@ -355,11 +411,64 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
               "llrrrrrrr"))
     add("")
     add(f"*Base pay, full time; above zero favours men. Grades with fewer than {C.MIN_CELL} women or men are not "
-        f"reported. The Directive measures total hourly pay: [the kit]({KIT}) does that on the same people.*")
+        f"reported. The next section adds the rest of pay; [the kit]({KIT}) measures the Directive's hourly "
+        f"gap on the same people.*")
+    add("")
+
+    add("## 7. Total pay: what the ranges leave out")
+    add("")
+    add("Pay in the Directive is base pay and everything else, in cash or in kind (Article 3). The variable pay below is "
+        f"what the payroll shows, from [the kit's extract]({KIT}); the benefits are an illustrative plan, set at legal or "
+        "agreement amounts where there is one, because the payroll holds none.")
+    add("")
+    ps_ = o["pay_summary"].set_index("country")
+    add(table(["Entity", "Base pay", "Bonus", "Commission", "Shift", "Car", "Benefits", "On top of base",
+               "Total cash against market"],
+              [[names[c], m(ps_.loc[c, "salary"], 1), *[m(ps_.loc[c, x_], 2) for x_ in (*C.COMPONENTS, "benefits")],
+                pct(ps_.loc[c, "total"] / ps_.loc[c, "salary"] - 1), signed(z["ratio"][c] - 1)] for c in names],
+              "lrrrrrrrr"))
+    add("")
+    add("*A year, full-time pay times FTE. Total cash against market: grades A–E, bonuses included on both sides, so the "
+        "question of which extra monthly payments are base pay does not arise.*")
+    add("")
+    add("![Italy: on top of base pay](figures/07_package.svg)")
+    add("")
+    add("The target bonus goes by level, and levels L3 to L6 are grades D to G in every family, so it already follows "
+        "equal value. The sales commission does not: it is a family premium, paid on top of a range the other families "
+        "share, and it needs the same documented reason as any other.")
+    add("")
+    add("![Gap in base and in total pay](figures/08_total_gap.svg)")
+    add("")
+    label = {"salary": "base pay", "bonus": "bonus", "commission": "commission", "shift_allowance": "shift allowance",
+             "car_allowance": "car allowance", "benefits": "benefits"}
+    add(table(["Entity", "Grade", "Gap, base pay", "Gap, total pay", *[f"from {v}" for v in label.values()],
+               "Total, after two reviews"],
+              [[names[t.country], t.grade, signed(t.base), signed(t.total),
+                *[signed(getattr(t, f"from_{x_}")) for x_ in label], signed(t.after)] for t in z["both"].itertuples()],
+              "llrrrrrrrrr"))
+    add("")
+    add("*The parts add up to the gap in total pay: each is the difference between the men's and the women's average for "
+        "that part, over the men's average total pay. After two reviews, bonus and commission move with base pay.*")
+    add("")
+    add(f"After two reviews {z['flag_after']} grades stay at {pct(C.JPA_THRESHOLD)} or more in total pay. The shift "
+        "allowance deserves a look of its own: it pays for working conditions that the job evaluation already scores, so "
+        "the same burden can be paid twice.")
+    add("")
+    add("The minimum can be tested on base pay alone or on base pay plus the commission at target, and in Sales the "
+        "choice decides who moves:")
+    add("")
+    sl = z["sales"]
+    add(table(["Sales", "People", "Below, base only", "Below, with commission", "Cost, base only", "Cost, with commission",
+               "Above, base only", "Above, with commission"],
+              [[names[t.country], t.people, t.below_base, t.below_with, k(t.to_min_base), k(t.to_min_with), t.above_base,
+                t.above_with] for t in sl.itertuples()], "lrrrrrrr"))
+    add("")
+    add("This model tests base pay, the stricter reading: a commission is not certain, and a range that counts it in "
+        "should say so in the advert.")
     add("")
 
     st_ = q["statutory"]
-    add("## 7. Legal floors")
+    add("## 8. Legal floors and collective agreements")
     add("")
     add("No range may start below what the law or the collective agreement requires. Against the 2026 statutory "
         "minimum wage, the lowest range minimum has room to spare: "
@@ -388,9 +497,31 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         f"error to fix before any range work; here it shows that the synthetic salaries were generated without the "
         f"agreement.")
     add("")
+    ex = z["ex"]
+    add(f"**Executives.** Italy's {z['ex_n']} country heads are *dirigenti*, outside the CCNL Terziario: their agreement, "
+        f"the {C.EXECUTIVE_AGREEMENT}, sets one minimum and no levels. The lowest of them earns {k(z['ex_low'])}, so nobody "
+        f"is below it, and grade G starts {pct(st.loc[('IT', 'G'), 'min'] / ex.iloc[0]['annual'] - 1)} above it. What "
+        f"binds is the renewal of November 2025: its rises go on actual pay, and an individual premium above the minimum "
+        f"cannot absorb them.")
+    add("")
+    add(table(["From", "Minimum a year", "Below it, today's pay", "Rise, each", "Cost of the rises",
+               "Merit budget of the same people"],
+              [[t.date[:7], f"€{t.annual:,.0f}", t.below_today, f"€{t.rise:,.0f}" if t.rise else "in pay already",
+                k(t.cost) if t.cost else "-", k(t.merit)] for t in ex.itertuples()], "lrrrrr"))
+    add("")
+    add(f"The rises take more than the whole merit budget of the grade in both years, and the plan in section 9 does not "
+        f"net one against the other. The agreement's own funds (pension, insurance, health, training, welfare) cost the "
+        f"employer {k(sum(C.EXECUTIVE_FUNDS.values()))} a year for each executive on top.")
+    add("")
+    lo = z["es_low"]
+    add(f"**Spain.** Each role is placed at a level of the {C.AGREEMENTS['ES']} "
+        f"([data/convenio_map.csv](../data/convenio_map.csv), a judgement) and its range compared with the 2026 table. The "
+        f"agreement does not bind: the tightest role, {lo['role']}, has {pct(lo['headroom'])} of room. {z['es_below']} of "
+        f"today's salaries sit below their level's minimum. An advert in Spain has to name the agreement as well as the pay.")
+    add("")
 
     ps = q["ps"]
-    add("## 8. Implementation over two pay reviews")
+    add("## 9. Implementation over two pay reviews")
     add("")
     add(f"The ranges move with each country's labour cost growth at every review. Merit follows a matrix: higher "
         f"performance and lower position in the range get more, scaled so that the spend is exactly the country's "
@@ -418,7 +549,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         f"high: over {C.ZONE_HIGH:.2f}. Illustrative: the client sets the matrix, and publishes it (Article 6).*")
     add("")
 
-    add("## 9. How sure is the answer?")
+    add("## 10. How sure is the answer?")
     add("")
     add("Each assumption moved low and high in turn, the rest as set, and the whole model run again "
         "([reports/robustness.csv](robustness.csv)):")
@@ -437,7 +568,7 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         "destination; a smaller budget leaves more of the gender gap in place.")
     add("")
 
-    add("## 10. Recommendations")
+    add("## 11. Recommendations")
     add("")
     add("1. **Adopt one structure by grade.** Keep a family premium only where the company can document an objective, "
         "gender-neutral market reason, review it every year, and have counsel test it against national law.")
@@ -453,12 +584,15 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
     add("6. **Price the jobs on a salary survey before implementing.** Eurostat gives reliable country levels by "
         "occupation, not level-by-level market rates, and the large-employer premium moves the cost more than any "
         "other assumption.")
-    add(f"7. **In Italy, start every role at the CCNL minimum of its level**, and fix the {q['ccnl_below']} salaries "
+    add(f"7. **Settle the commission and the executives' rises on purpose.** Document why Sales alone earns a premium, "
+        f"write down whether the minimum counts it, and set aside {k(ex.iloc[1]['cost'])} in 2027 and "
+        f"{k(ex.iloc[2]['cost'])} in 2028 for the executives' agreement.")
+    add(f"8. **In Italy, start every role at the CCNL minimum of its level**, and fix the {q['ccnl_below']} salaries "
         f"below it first. Run a joint pay assessment for the {q['flag_plan']} grades still at "
         f"{pct(C.JPA_THRESHOLD)} or more after two reviews, unless an objective reason explains them.")
     add("")
 
-    add("## 11. Method and limits")
+    add("## 12. Method and limits")
     add("")
     add("- **Two engines, one answer.** Every figure is computed in pandas and again by live formulas in "
         "[the workbook](../deliverables/equal_value_pay_ranges.xlsx); its Reconciliation sheet checks each pair, and CI "
@@ -467,12 +601,14 @@ def write(o: dict, rob: pd.DataFrame | None = None) -> dict:
         "The market sets each country's level; it cannot price the step from team lead to manager.")
     add("- **Synthetic company.** Employees, salaries and current bands come from a synthetic organisation, whose "
         "country pay levels were set without reference to the market; the gap to the market is part of the case.")
-    add("- **Collective agreements.** Italy is checked against the CCNL Terziario, on a classification of each role "
-        "that a labour lawyer should confirm; Spain's sector agreements are not modelled. Full method in "
-        "[docs/method.md](../docs/method.md).")
-    add("- **Base pay only.** The gender gaps here are in base pay, the part the ranges govern; bonuses and "
-        "allowances are in the kit. Merit is driven by the HRIS performance rating, which carries whatever bias the "
+    add("- **Collective agreements.** Italy is checked against the CCNL Terziario and the executives' agreement, Spain "
+        "against the contact center agreement, on classifications that a labour lawyer should confirm. The adverts are "
+        "wording to adapt. Full method in [docs/method.md](../docs/method.md).")
+    add("- **Ranges are base pay.** Total pay is measured on top of them: the variable pay is the synthetic payroll's, the "
+        "benefits are illustrative. Merit is driven by the HRIS performance rating, which carries whatever bias the "
         "ratings carry.")
+    add("- **Extra monthly payments.** Eurostat counts them as bonuses. Italy's thirteenth and Spain's two are put back in "
+        "base pay; Italy's fourteenth and Germany's customary thirteenth are not, so those two market levels lean low.")
     add("")
     (C.REPORTS / "report.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     return f
@@ -482,7 +618,7 @@ def main() -> None:
     write(model.run())
     import report_html
     report_html.build()
-    print("report -> reports/report.md, reports/index.html, 4 figures")
+    print("report -> reports/report.md, reports/index.html, 8 figures")
 
 
 if __name__ == "__main__":

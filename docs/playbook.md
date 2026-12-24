@@ -12,7 +12,7 @@ each step are in [templates/](../templates/).
 | Head of reward | The decision; signs the range policy and the decision record |
 | Reward or people analyst | Data pull, the model run, the reconciliation, the gaps by grade |
 | HR business partners | The conversations with managers and with people above the maximum |
-| Labour lawyer, per country | The CCNL classification in Italy, sector agreements in Spain, works council rights in Germany |
+| Labour lawyer, per country | The classification under each collective agreement in Italy and Spain, works council rights in Germany |
 | Finance partner | Merit budget, catch-up pace, employer cost |
 | Works council or employee representatives | Information and consultation where national law requires it; Article 9 says they take part in the joint pay assessment |
 
@@ -22,12 +22,14 @@ each step are in [templates/](../templates/).
    with the criteria written down before scoring and a second scorer for a sample. The kit's tool exports the role
    grid this model reads.
 2. **Market data.** Match your jobs to a salary survey by job and level. Eurostat sets a country's level by
-   occupation; the large-employer premium moves the cost more than any other assumption (report, section 9), so it
+   occupation; the large-employer premium moves the cost more than any other assumption (report, section 10), so it
    is the first number to replace.
-3. **Payroll extract.** Base pay, FTE, role, gender, performance rating, country, on one date. The range builder
+3. **Payroll extract.** Base pay, FTE, role, gender, performance rating, country, on one date. Add bonus,
+   commission, allowances and benefits for the year and the agreement level: the total pay gap needs them. The range builder
    reads it in the browser; nothing leaves the computer.
 4. **Legal floors.** Have the labour lawyer confirm the CCNL level of each Italian role (`data/ccnl_map.csv` is a
-   starting point, not an opinion) and list the sector agreements that apply in Spain.
+   starting point, not an opinion) and Spanish role (`data/convenio_map.csv`), replace the agreement if yours is
+   another, and check the executives' own agreement for contractual rises.
 
 Send the [data request](../templates/data-request.md) on day 1: it lists all four.
 
@@ -38,6 +40,7 @@ Send the [data request](../templates/data-request.md) on day 1: it lists all fou
   gap by grade today, at the minimum and after two reviews; the roles whose range starts below a legal floor.
 - Move the yellow cells in the workbook (spread, positioning, merit budget, catch-up pace) until the plan fits the
   budget. Keep the scenarios you rejected: the decision record asks for them.
+- Decide whether the minimum counts the target commission, and whether the commission itself has a documented reason.
 - Decide Poland's positioning (or any country's) on purpose, with the cost of each option side by side.
 - Fill in the [decision record](../templates/decision-record.md) and have it signed.
 

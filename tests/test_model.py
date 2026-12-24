@@ -30,7 +30,8 @@ def test_grades_match_the_kit_categories(out):
 def test_market_is_base_pay_aged_and_premium(out):
     mk, idx = out["market"], out["lci"]
     for t in mk.itertuples():
-        assert t.base == pytest.approx(t.ern - t.bns, **APPROX)
+        regular = t.ern - t.bns               # 13th and 14th-month payments go back from bonuses to base pay
+        assert t.base == pytest.approx(max(t.ern - t.bns, min(t.ern, regular * (1 + C.EXTRA_PAYMENTS[t.country] / 12))), **APPROX)
         assert t.local == pytest.approx(t.base * idx.loc[t.country, "aging"] * out["premium"], **APPROX)
         assert t.eur == pytest.approx(t.local / (C.EUR_PLN if t.country == "PL" else 1), **APPROX)
     aging = idx["lci_latest"] / idx["lci_base"] * (idx["lci_latest"] / idx["lci_prev"]) ** C.UPDATE_YEARS
@@ -104,17 +105,17 @@ def test_advertised_ranges_contain_the_real_ones(out):
         lo = max(x["min_local"], t.floor)
         assert t.annual_min <= lo <= x["max_local"] <= t.annual_max
         assert t.monthly_min * 12 <= lo and t.monthly_max * 12 >= x["max_local"]
-        assert t.floor == 0 or t.country == "IT"
+        assert (t.floor > 0) == (t.country in ("IT", "ES"))
         assert t.annual_min % C.AD_STEP[t.currency] == 0 and t.monthly_min % C.AD_MONTHLY_STEP == 0
     assert len(a) == 36 * len(C.ENTITIES)
 
 
 def test_advert_text_in_the_local_language_states_the_same_range(out):
     a = out["ads"].set_index(["role", "country"])
-    assert a.loc[("Customer Service L1", "IT"), "text_local"] == "RAL 27.500 – 36.000 € lordi annui, tempo pieno"
+    assert a.loc[("Customer Service L1", "IT"), "text_local"] == "RAL 29.500 – 39.000 € lordi annui, tempo pieno"
     assert a.loc[("Customer Service L1", "PL"), "text_local"] == "6 400 – 8 500 zł brutto miesięcznie, pełny etat"
     assert a.loc[("Customer Service L1", "DE"), "text_local"] == "41.500 – 54.500 € brutto pro Jahr, Vollzeit"
-    assert a.loc[("Customer Service L1", "ES"), "text_local"] == "24.500 – 32.500 € brutos anuales, jornada completa"
+    assert a.loc[("Customer Service L1", "ES"), "text_local"] == "27.500 – 36.500 € brutos anuales, jornada completa"
     for (_, c), t in a.iterrows():
         lo, hi = (t.monthly_min, t.monthly_max) if t.period == "month" else (t.annual_min, t.annual_max)
         digits = [int(x.replace(C.AD_LOCAL[c]["sep"], "")) for x in t.text_local.removeprefix(
@@ -179,15 +180,15 @@ def test_italian_adverts_never_start_below_the_ccnl(out):
     cc = out["ccnl"].set_index("role")
     assert (it["annual_min"] >= cc["ccnl_annual"].reindex(it.index) - C.AD_STEP["EUR"]).all()
     assert it.loc["Tech L1", "annual_min"] >= cc.loc["Tech L1", "ccnl_annual"] - C.AD_STEP["EUR"]
-    assert (a.loc[a["country"] != "IT", "floor"] == 0).all()
+    assert (a.loc[a["country"].isin(["PL", "DE"]), "floor"] == 0).all()
 
 
 def test_ccnl_people_add_up(out):
     x = out["ccnl_people"]
     p = out["positions"]
-    assert x["below_ccnl"].sum() <= (p["country"] == "IT").sum()
-    assert (x["extra_to_ccnl"] >= 0).all()
-    assert x.loc[x["role"] == "Sales L1", "extra_to_ccnl"].iloc[0] > 0
+    assert x["below_floor"].sum() <= (p["country"] == "IT").sum()
+    assert (x["extra_to_floor"] >= 0).all()
+    assert x.loc[x["role"] == "Sales L1", "extra_to_floor"].iloc[0] > 0
 
 
 def test_merit_spend_equals_the_budget_and_nobody_stays_below_the_minimum(out):

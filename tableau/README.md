@@ -8,6 +8,8 @@ one row per observation, ready for Tableau Public (free, no licence needed).
 | `structure.csv` | country × grade | min, mid, max in euro and in local currency |
 | `positions.csv` | employee on the payroll at 30 June 2026 | family, grade, gender, salary, new range, compa-ratios, status, costs |
 | `market.csv` | country × occupation | Eurostat earnings, bonuses, ageing, premium, market pay |
+| `package.csv` | country × grade | target cash range, benefits, package at the midpoint |
+| `total_pay_gaps.csv` | country × grade | gap in base and in total pay, and what each part of pay adds |
 | `job_ads.csv` | role × country | advertised range, annual and monthly |
 
 ## Three sheets and a dashboard
