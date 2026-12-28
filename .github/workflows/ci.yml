@@ -51,6 +51,9 @@ jobs:
       - name: Tests
         run: pytest -q
 
+      - name: The shared modules are the originals
+        run: cd web && sha256sum --check --quiet ../tests/shared.sha256
+
       - name: The range builder's JavaScript gives the same answers as own_ranges.py
         run: node tests/js/check_engine.mjs
 

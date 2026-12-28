@@ -26,6 +26,11 @@ p = fromShelf(list("id,country,job,sex,pay\n1,Poland,Agent,F,1000\n", KEYS), CFG
 assert.ok(CFG.eur_pln > 1);
 assert.equal(workers(p)[0].base_pay, 1000 * CFG.eur_pln);
 
+// every column is read on its own, and M beside H is a woman (mujer, hombre)
+const odd = parseCsv("id;pais;puesto;sexo;pay;fte;bonus\n1;Espa\u00f1a;A;M;45.000,50;0.8;1539.70\n2;Grecia;A;H;30.000;1.000;n/a\n");
+assert.deepEqual(workersFrom(odd, { worker_id: "id", country: "pais", role: "puesto", gender: "sexo", base_pay: "pay", fte: "fte", bonus: "bonus" })
+  .map((w) => [w.country, w.gender, w.base_pay, w.fte, w.bonus]), [["ES", "F", 45000.5, 0.8, 1539.7], ["EL", "M", 30000, 1, 0]]);
+
 // full-time pay with weekly hours and no share is not divided by the hours a second time
 p = fromShelf(list("id,country,job,sex,pay,hours\n1,IT,Agent,F,20000,20\n", { ...KEYS, weekly_hours: "hours" }), CFG);
 assert.deepEqual([p.mapping.weekly_hours, workers(p)[0].fte], ["", 1]);
