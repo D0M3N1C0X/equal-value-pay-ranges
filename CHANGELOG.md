@@ -11,6 +11,8 @@ What changed in the case and why, newest first. Figures quoted are the ones the 
 
 ### Fixed
 
+- The range builder did not start on 28 December 2026, from 14:00 UTC: the page still asked for a function that had moved to
+  the shared code. The page now has browser tests, which it lacked.
 - `0.8` in a file with decimal commas was read as 8, `1539.70` as 153,970, and `45000,50` in a file with points as 4,500,050.
 - In Spanish files `M` (mujer) and `H` (hombre) were both read as men.
 

@@ -2,7 +2,7 @@
 // The calculations are in engine.js, checked against src/own_ranges.py on every change; this file only moves data
 // between the user and them. Files are read in the page and never uploaded; a staff list stays on the device only when
 // the user asks for it (shelf/).
-import { run, number } from "./engine.js";
+import { run } from "./engine.js";
 import { PAYROLL_FIELDS as CAMPI, fromShelf, toShelf, workersFrom } from "./payroll.js";
 import { shelfStrip } from "./shelf/strip.js";
 import { createI18n } from "./design/i18n.js";
