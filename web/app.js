@@ -6,7 +6,8 @@ import { run, number } from "./engine.js";
 import { PAYROLL_FIELDS as CAMPI, fromShelf, toShelf, workersFrom } from "./payroll.js";
 import { shelfStrip } from "./shelf/strip.js";
 import { createI18n } from "./design/i18n.js";
-import { readTable, parseCsv, matchColumns, applyMapping, download } from "./design/table.js";
+import { readTable, parseCsv, matchColumns, download } from "./design/table.js";
+import { numbers } from "./design/values.js";
 import { writeXlsx } from "./design/xlsx.js";
 
 const CFG = await fetch("./inputs.json").then((r) => r.json());
@@ -220,8 +221,8 @@ const lavoratori = () => workersFrom(files.paghe, mapping, { payments: PERIODI[$
 function griglia() {
   if (!files.griglia || !mapping.role) return null;
   const g = files.griglia, m = matchColumns(g.headers, GRIGLIA).mapping;
-  return applyMapping(g.rows, m).map((r) => ({ role: String(r.role ?? "").trim(),
-    ...Object.fromEntries(CFG.factors.map((k) => [k, number(r[k], g.decimalComma)])) }))
+  const score = Object.fromEntries(CFG.factors.map((k) => [k, numbers(g.rows.map((r) => r[m[k]]), g.decimalComma)]));
+  return g.rows.map((r) => ({ role: String(r[m.role] ?? "").trim(), ...Object.fromEntries(CFG.factors.map((k) => [k, score[k](r[m[k]])])) }))
     .filter((r) => r.role && CFG.factors.every((k) => r[k] >= 1 && r[k] <= 5));
 }
 

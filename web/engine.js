@@ -176,20 +176,3 @@ export function run(workers, grid, anchor, cfg) {
   return { structure: st, placed, summary: summary(graded, placed), adverts: adverts(graded, st, cfg),
     agreement: agreementCheck(graded, placed), pay: totalPay(graded, cfg), unplaced, graded };
 }
-
-const SEX = { F: ["f", "w", "female", "woman", "women", "donna", "femmina", "k", "kobieta", "frau", "weiblich", "mujer"],
-  M: ["m", "male", "man", "men", "uomo", "maschio", "u", "mezczyzna", "mann", "mannlich", "hombre", "h"] };
-// "F", "Donna", "kobieta" -> "F"; anything else is kept for the totals but not compared
-export function sex(v) {
-  const s = String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[łŁ]/g, "l").trim().toLowerCase();
-  return SEX.F.includes(s) ? "F" : SEX.M.includes(s) ? "M" : "X";
-}
-
-// "45.000,50" or "45,000.50" or 45000.5 -> 45000.5
-export function number(v, decimalComma = false) {
-  if (typeof v === "number") return v;
-  let s = String(v ?? "").trim().replace(/[\s€$£]|zł|PLN|EUR/gi, "");
-  if (!s) return NaN;
-  s = decimalComma ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
-  return Number(s);
-}

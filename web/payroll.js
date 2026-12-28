@@ -1,7 +1,8 @@
 // The payroll table in, workers out: the one place where the page reads a payroll. A table is what design/table.js
 // returns (headers, rows, decimalComma); a mapping gives, for each field below, the header that holds it.
-import { applyMapping, matchColumns, normalise } from "./design/table.js";
-import { gradeOfCategory, number, sex } from "./engine.js";
+import { matchColumns } from "./design/table.js";
+import { country, genders, number, numbers } from "./design/values.js";
+import { gradeOfCategory } from "./engine.js";
 import { columns, isPolish, view } from "./shelf/shelf.js";
 
 // The columns, with the names exports often use for them (as in the kit's tool). `extra` ones are shown apart.
@@ -24,26 +25,24 @@ export const PAYROLL_FIELDS = [
 ].map(([key, required, aliases, extra = false]) => ({ key, required, aliases, extra }));
 
 const AMOUNTS = ["bonus", "commission", "shift_allowance", "car_allowance", "benefits", "agreement_min"];
-const COUNTRIES = { ita: "IT", italy: "IT", italia: "IT", pol: "PL", poland: "PL", polska: "PL", polonia: "PL", deu: "DE", germany: "DE",
-  deutschland: "DE", germania: "DE", esp: "ES", spain: "ES", espana: "ES", spagna: "ES", gr: "EL", greece: "EL" };
 
-export function countryCode(v) {
-  const n = normalise(v);
-  return COUNTRIES[n] || (n.length === 2 ? n.toUpperCase() : String(v ?? "").trim().toUpperCase());
-}
+// Eurostat, and so the pay limits here, writes Greece as EL.
+export const countryCode = (v) => { const c = country(v).toUpperCase(); return c === "GR" ? "EL" : c; };
 
 // options: payments (1 for annual base pay, 12, 13 or 14 for monthly), fullTimeHours, country (where the file has none).
 // Base pay is multiplied by the payments; the other amounts are the year's, as paid.
-export function workersFrom(table, mapping, { payments = 1, fullTimeHours = 40, country = "" } = {}) {
-  const num = (v) => number(v, table.decimalComma), fallback = String(country).trim().toUpperCase() || "IT";
-  return applyMapping(table.rows, mapping).map((r) => {
+export function workersFrom(table, mapping, { payments = 1, fullTimeHours = 40, country: usual = "" } = {}) {
+  const fallback = String(usual).trim().toUpperCase() || "IT", column = (k) => table.rows.map((r) => r[mapping[k]]);
+  const figure = Object.fromEntries(["base_pay", "fte", "weekly_hours", ...AMOUNTS].filter((k) => mapping[k]).map((k) => [k, numbers(column(k), table.decimalComma)]));
+  const sex = genders(column("gender")), text = (r, k) => (mapping[k] ? String(r[mapping[k]] ?? "").trim() : "");
+  return table.rows.map((r) => {
+    const num = (k) => figure[k]?.(r[mapping[k]]) ?? NaN;
     let fte = 1;
-    if (mapping.fte) { fte = num(r.fte); if (fte > 1.5) fte /= 100; }
-    else if (mapping.weekly_hours) fte = num(r.weekly_hours) / fullTimeHours;
-    return { worker_id: String(r.worker_id ?? "").trim(), country: (mapping.country && countryCode(r.country)) || fallback,
-      role: String(r.role ?? "").trim(), category: r.category, gender: sex(r.gender), base_pay: num(r.base_pay) * payments, fte,
-      ...Object.fromEntries(AMOUNTS.map((k) => [k, mapping[k] ? num(r[k]) || 0 : 0])),
-      agreement_level: mapping.agreement_level ? String(r.agreement_level ?? "").trim() : "" };
+    if (mapping.fte) { fte = num("fte"); if (fte > 1.5) fte /= 100; }
+    else if (mapping.weekly_hours) fte = num("weekly_hours") / fullTimeHours;
+    return { worker_id: text(r, "worker_id"), country: countryCode(text(r, "country")) || fallback,
+      role: text(r, "role"), category: r[mapping.category], gender: sex(r[mapping.gender]) ?? "X", base_pay: num("base_pay") * payments, fte,
+      ...Object.fromEntries(AMOUNTS.map((k) => [k, num(k) || 0])), agreement_level: text(r, "agreement_level") };
   });
 }
 
@@ -77,7 +76,7 @@ export function fromShelf(list, cfg) {
     converted = a.eurPln > 0 ? a.eurPln : cfg.eur_pln;
     const money = new Set([mapping.base_pay, ...AMOUNTS.map((k) => mapping[k])].filter(Boolean));
     rows = rows.map((r) => (isPolish(mapping.country ? r[mapping.country] : a.country)
-      ? { ...r, ...Object.fromEntries([...money].map((h) => [h, number(r[h], v.table.decimalComma)]).filter(([, x]) => !Number.isNaN(x)).map(([h, x]) => [h, Math.round(x * converted * 100) / 100])) } : r));
+      ? { ...r, ...Object.fromEntries([...money].map((h) => [h, number(r[h], v.table.decimalComma)]).filter(([, x]) => typeof x === "number").map(([h, x]) => [h, Math.round(x * converted * 100) / 100])) } : r));
   }
   return { file: { name: v.name, ...v.table, rows }, mapping, payments: a.multiplier, country: a.country, converted };
 }
